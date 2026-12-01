@@ -101,10 +101,10 @@ const SALE_VIEW: ShopView = {
 const ALL_VIEW: ShopView = {
   path: '/shop',
   category: 'all',
-  heading: 'All Dresses',
-  lede: 'The full Eden Relics collection — authentic vintage dresses spanning the 1950s to the 1990s, each hand-picked, measured and inspected.',
-  title: 'Shop All Vintage Dresses',
-  description: 'Browse the full Eden Relics collection of authentic vintage dresses from the 1950s to the 1990s. Each piece is hand-picked, measured and inspected, with UK shipping.',
+  heading: 'All Clothing',
+  lede: 'The full Eden Relics collection — authentic vintage clothing spanning the 1950s to the 1990s, each piece hand-picked, measured and inspected.',
+  title: 'Shop All Vintage Clothing',
+  description: 'Browse the full Eden Relics collection of authentic vintage clothing from the 1950s to the 1990s. Each piece is hand-picked, measured and inspected, with UK shipping.',
 };
 
 @Component({
