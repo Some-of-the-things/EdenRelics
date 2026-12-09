@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CardPriceComponent, CardPriceProduct, wasPrice } from './card-price.component';
+import { CardPriceComponent, CardPriceProduct, isReserved, wasPrice } from './card-price.component';
 
 function render(product: CardPriceProduct): HTMLElement {
   TestBed.configureTestingModule({ imports: [CardPriceComponent] });
@@ -54,5 +54,24 @@ describe('CardPriceComponent', () => {
     const el = render({ price: 45, salePrice: null, inStock: true });
     expect(el.querySelector('s')).toBeNull();
     expect(el.textContent).toContain('£45.00');
+  });
+});
+
+describe('reserved label', () => {
+  const live: CardPriceProduct = { price: 48, salePrice: null, status: 'live', inStock: true, showReduction: false };
+
+  it('shows Reserved on a live piece held for another buyer', () => {
+    const held = { ...live, reservedUntilUtc: '2026-12-11T23:59:00Z' };
+    expect(isReserved(held)).toBe(true);
+    expect(render(held).textContent).toContain('Reserved');
+  });
+
+  it('shows nothing extra on an unheld piece', () => {
+    expect(isReserved(live)).toBe(false);
+    expect(render(live).textContent).not.toContain('Reserved');
+  });
+
+  it('never marks a sold piece as reserved', () => {
+    expect(isReserved({ ...live, status: 'sold', inStock: false, reservedUntilUtc: '2026-12-11T23:59:00Z' })).toBe(false);
   });
 });
