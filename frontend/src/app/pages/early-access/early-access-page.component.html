@@ -18,6 +18,7 @@
         @for (p of pieces(); track p.id) {
           <li class="ea__card">
             <a class="ea__image-link" [routerLink]="['/product', p.slug || p.id]">
+              <app-product-badge [product]="p" />
               <img class="ea__image" [src]="srcAt(p.imageUrl, 800)" [alt]="p.name" width="400" height="500" loading="lazy" />
             </a>
             <div class="ea__body">

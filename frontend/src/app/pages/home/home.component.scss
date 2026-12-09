@@ -316,20 +316,6 @@
   transform: scale(1.05);
 }
 
-.home__featured-sold {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  background: var(--text-muted);
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  padding: 0.3rem 0.6rem;
-  z-index: 1;
-}
-
 .home__featured-body {
   padding: 0.85rem 1rem 1rem;
 }

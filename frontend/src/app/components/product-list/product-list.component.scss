@@ -332,34 +332,6 @@
   }
 }
 
-.product-card__sale-badge {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  background: #c44569;
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  padding: 0.3rem 0.6rem;
-  z-index: 1;
-}
-
-.product-card__sold-badge {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  background: var(--text-muted);
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  padding: 0.3rem 0.6rem;
-  z-index: 1;
-}
-
 .product-card__sold-text {
   font-size: 0.75rem;
   font-weight: 500;
@@ -533,6 +505,3 @@
 }
 
 // After the base badge rule so it wins on equal specificity.
-.product-card__sale-badge--early {
-  background: #2e1a0e;
-}

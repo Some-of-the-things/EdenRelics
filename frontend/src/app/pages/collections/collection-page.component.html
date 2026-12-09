@@ -21,9 +21,7 @@
                 @if (product.imageUrl) {
                   <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
                 }
-                @if (!product.inStock) {
-                  <span class="collection-product__sold">Sold</span>
-                }
+                <app-product-badge [product]="product" />
               </div>
               <div class="collection-product__body">
                 <h2 class="collection-product__name">{{ product.name }}</h2>

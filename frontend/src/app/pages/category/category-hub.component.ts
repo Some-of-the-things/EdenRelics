@@ -18,6 +18,7 @@ import { Product } from '../../models/product.model';
 import { CategoryService, HubKey, SubCategory, subCategoryPath } from '../../services/category.service';
 import { followMissingSubCategory, paragraphs } from '../../utils/category-redirect';
 import { CategoryHub, LookForPoint, findHub } from './category.data';
+import { ProductBadgeComponent } from '../../components/product-badge/product-badge.component';
 
 /**
  * A sub-category page under /style or /dresses. The page itself (name, slug, short text, SEO,
@@ -27,7 +28,7 @@ import { CategoryHub, LookForPoint, findHub } from './category.data';
  */
 @Component({
   selector: 'app-category-hub',
-  imports: [CardPriceComponent, RouterLink],
+  imports: [ProductBadgeComponent, CardPriceComponent, RouterLink],
   templateUrl: './category-hub.component.html',
   styleUrl: './category.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
