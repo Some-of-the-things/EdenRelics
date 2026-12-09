@@ -14,6 +14,29 @@ export interface AdminOrder {
   isGift?: boolean;
   giftMessage?: string | null;
   giftTo?: string | null;
+  shipName?: string | null;
+  shippingAddress?: AdminOrderAddress | null;
+  shippingMethod?: string | null;
+}
+
+export interface AdminOrderAddress {
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  county: string | null;
+  postcode: string | null;
+  country: string | null;
+}
+
+/** The lines of an order's postal label (recipient name first), skipping blanks. Empty when there's no address. */
+export function shippingLines(order: Pick<AdminOrder, 'shipName' | 'shippingAddress'>): string[] {
+  const a = order.shippingAddress;
+  if (!a) {
+    return [];
+  }
+  return [order.shipName, a.addressLine1, a.addressLine2, a.city, a.county, a.postcode, a.country]
+    .map((line) => line?.trim() ?? '')
+    .filter((line) => line.length > 0);
 }
 
 export interface AdminOrderItem {

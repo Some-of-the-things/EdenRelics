@@ -128,6 +128,7 @@ public class EdenRelicsDbContext : DbContext
             entity.Property(o => o.ShippingMethod).HasMaxLength(20);
             entity.Property(o => o.ShippingCost).HasPrecision(10, 2);
             entity.Property(o => o.DiscountAmount).HasPrecision(10, 2);
+            entity.Property(o => o.ShipName).HasMaxLength(200);
             entity.Property(o => o.ShipAddressLine1).HasMaxLength(200);
             entity.Property(o => o.ShipAddressLine2).HasMaxLength(200);
             entity.Property(o => o.ShipCity).HasMaxLength(100);

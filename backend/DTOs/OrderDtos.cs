@@ -57,7 +57,10 @@ public record AdminOrderDto(
     List<OrderItemDto> Items,
     bool IsGift = false,
     string? GiftMessage = null,
-    string? GiftTo = null
+    string? GiftTo = null,
+    string? ShipName = null,
+    OrderAddressDto? ShippingAddress = null,
+    string? ShippingMethod = null
 );
 
 public record UpdateOrderStatusDto(

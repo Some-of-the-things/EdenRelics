@@ -1004,6 +1004,21 @@
   color: var(--text-muted);
 }
 
+.admin__ship-to {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.4rem;
+  font-style: normal;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.admin__ship-missing {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
 .admin__gift {
   display: flex;
   flex-direction: column;

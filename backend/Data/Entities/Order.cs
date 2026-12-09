@@ -15,6 +15,8 @@ public class Order : BaseEntity
     public decimal ShippingCost { get; set; }
 
     // Shipping address
+    /// <summary>Recipient name from Stripe Checkout. The checkout form doesn't ask guests for a name.</summary>
+    public string? ShipName { get; set; }
     public string? ShipAddressLine1 { get; set; }
     public string? ShipAddressLine2 { get; set; }
     public string? ShipCity { get; set; }

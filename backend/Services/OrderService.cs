@@ -280,6 +280,7 @@ public class OrderService(
                         // mistaken for two customers buying the same piece.
                         bool firstDelivery = order.Status != "Paid";
                         order.Status = "Paid";
+                        ApplyStripeShipping(order, session);
 
                         // Mark sold products and flag marketplace listings for removal.
                         // Statuses are captured BEFORE anything is mutated, so the
@@ -662,6 +663,41 @@ public class OrderService(
         )).ToList(),
         o.IsGift,
         o.GiftMessage,
-        o.GiftTo
+        o.GiftTo,
+        o.ShipName,
+        string.IsNullOrWhiteSpace(o.ShipAddressLine1) && string.IsNullOrWhiteSpace(o.ShipPostcode)
+            ? null
+            : new OrderAddressDto(o.ShipAddressLine1, o.ShipAddressLine2, o.ShipCity, o.ShipCounty, o.ShipPostcode, o.ShipCountry),
+        o.ShippingMethod
     );
+
+    /// <summary>
+    /// Copies the shipping details the buyer confirmed in Stripe Checkout onto the order: always the
+    /// recipient name (our checkout form doesn't ask guests for one), and the address only when the
+    /// order has none, so the address typed on our checkout form is never overwritten.
+    /// </summary>
+    public static void ApplyStripeShipping(Order order, Session session)
+    {
+        SessionCollectedInformationShippingDetails? shipping = session.CollectedInformation?.ShippingDetails;
+        string? name = shipping?.Name ?? session.CustomerDetails?.Name;
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            order.ShipName = Fit(name.Trim(), 200);
+        }
+
+        Address? address = shipping?.Address;
+        if (address is null || !string.IsNullOrWhiteSpace(order.ShipAddressLine1))
+        {
+            return;
+        }
+        order.ShipAddressLine1 = Fit(address.Line1, 200);
+        order.ShipAddressLine2 = Fit(address.Line2, 200);
+        order.ShipCity = Fit(address.City, 100);
+        order.ShipCounty = Fit(address.State, 100);
+        order.ShipPostcode = Fit(address.PostalCode, 20);
+        order.ShipCountry = Fit(address.Country, 100);
+    }
+
+    private static string? Fit(string? value, int max) =>
+        value is null || value.Length <= max ? value : value[..max];
 }
