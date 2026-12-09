@@ -18,10 +18,10 @@ public interface IEmailService
     /// Sends the customer an HTML invoice for their order. Throws if delivery fails.
     /// <paramref name="platform"/> names the marketplace for off-website orders; defaults to the website.
     /// </summary>
-    Task SendOrderInvoiceEmailAsync(Order order, string? platform = null);
+    Task SendOrderInvoiceEmailAsync(Order order, string? platform = null, bool buyerIsSubscriber = false);
 
     /// <summary>Renders the invoice/thank-you email HTML for an order without sending it (for admin preview).</summary>
-    string BuildOrderInvoiceHtml(Order order, string? platform = null);
+    string BuildOrderInvoiceHtml(Order order, string? platform = null, bool buyerIsSubscriber = false);
 
     /// <summary>Fires a calendar/operator reminder email to the site owner.</summary>
     Task SendOperatorReminderEmailAsync(string toEmail, string title, string body);
@@ -54,7 +54,7 @@ public class EmailService : IEmailService
         string html = $"""
             <div style="font-family: Georgia, serif; max-width: 520px; margin: 0 auto; color: #1a1a1a;">
                 <h1 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Verify your email</h1>
-                <p>Hi {firstName},</p>
+                <p>Hi {WebUtility.HtmlEncode(firstName)},</p>
                 <p>Thanks for creating an Eden Relics account. Please verify your email address by clicking the button below.</p>
                 <a href="{verifyUrl}"
                    style="display: inline-block; background: #1a1a1a; color: #fff; text-decoration: none; padding: 12px 28px; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; margin: 1.5rem 0;">
@@ -91,7 +91,7 @@ public class EmailService : IEmailService
         string html = $"""
             <div style="font-family: Georgia, serif; max-width: 520px; margin: 0 auto; color: #1a1a1a;">
                 <h1 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">Reset your password</h1>
-                <p>Hi {firstName},</p>
+                <p>Hi {WebUtility.HtmlEncode(firstName)},</p>
                 <p>We received a request to reset your password. Click the button below to choose a new one.</p>
                 <a href="{resetUrl}"
                    style="display: inline-block; background: #1a1a1a; color: #fff; text-decoration: none; padding: 12px 28px; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; margin: 1.5rem 0;">
@@ -161,8 +161,8 @@ public class EmailService : IEmailService
         string html = $"""
             <div style="font-family: Georgia, serif; max-width: 520px; margin: 0 auto; color: #1a1a1a;">
                 <h1 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">A dress you love is now on sale!</h1>
-                <p>Hi {firstName},</p>
-                <p><strong>{productName}</strong> is now <strong>{discountPercent}% off</strong> — reduced from £{originalPrice:F2} to <strong>£{salePrice:F2}</strong>.</p>
+                <p>Hi {WebUtility.HtmlEncode(firstName)},</p>
+                <p><strong>{WebUtility.HtmlEncode(productName)}</strong> is now <strong>{discountPercent}% off</strong> — reduced from £{originalPrice:F2} to <strong>£{salePrice:F2}</strong>.</p>
                 <a href="{shopUrl}"
                    style="display: inline-block; background: #1a1a1a; color: #fff; text-decoration: none; padding: 12px 28px; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; margin: 1.5rem 0;">
                     Shop Now
@@ -355,13 +355,13 @@ public class EmailService : IEmailService
         return (subject, html);
     }
 
-    public async Task SendOrderInvoiceEmailAsync(Order order, string? platform = null)
+    public async Task SendOrderInvoiceEmailAsync(Order order, string? platform = null, bool buyerIsSubscriber = false)
     {
         string toEmail = order.User?.Email ?? order.GuestEmail
             ?? throw new InvalidOperationException($"Order {order.Id} has no customer email to send an invoice to.");
 
         string orderNo = OrderRef(order);
-        string html = BuildOrderInvoiceHtml(order, platform);
+        string html = BuildOrderInvoiceHtml(order, platform, buyerIsSubscriber);
 
         try
         {
@@ -386,7 +386,7 @@ public class EmailService : IEmailService
     private static string OrderRef(Order order) => $"ER-{order.Id.ToString("N")[..8].ToUpperInvariant()}";
 
     /// <summary>Renders the customer-facing invoice/thank-you email HTML for an order (no send).</summary>
-    public string BuildOrderInvoiceHtml(Order order, string? platform = null)
+    public string BuildOrderInvoiceHtml(Order order, string? platform = null, bool buyerIsSubscriber = false)
     {
         // Website orders come straight from checkout; manual sends can name the marketplace.
         string platformLabel = string.IsNullOrWhiteSpace(platform) ? "edenrelics.co.uk" : platform.Trim();
@@ -424,6 +424,18 @@ public class EmailService : IEmailService
             ? $"Returns accepted within 14 days. {WebUtility.HtmlEncode(ChristmasReturns.PolicyText)} Please visit edenrelics.co.uk/returns-policy for full details."
             : "Returns accepted within 14 days. Please visit edenrelics.co.uk/returns-policy for full details.";
 
+        // Buyers already on the list don't need asking again.
+        string mailingList = buyerIsSubscriber ? "" : $$"""
+
+  <!-- Mailing list -->
+  <div class="section">
+    <p class="social-heading">See new pieces first</p>
+    <p>Join our mailing list and you'll see each new drop {{(int)Eden_Relics_BE.Controllers.ProductsController.DefaultEarlyAccess.TotalHours}} hours before it goes anywhere else.</p>
+    <a href="{{_frontendUrl}}/early-access" style="display:inline-block;background:#b87265;color:#f7f2eb;font-family:'Jost',Arial,sans-serif;font-size:10px;letter-spacing:3px;text-transform:uppercase;padding:13px 32px;text-decoration:none;font-weight:500;">Join the mailing list &rarr;</a>
+  </div>
+
+""";
+
         // The template below is kept as a literal (no string interpolation) so the CSS
         // braces don't need escaping; dynamic values are swapped in via Replace.
         string html = """
@@ -432,7 +444,7 @@ public class EmailService : IEmailService
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Eden Relics — Thank You</title>
+<title>Eden Relics | Thank You</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Jost:wght@300;400;500&display=swap');
 
@@ -599,82 +611,6 @@ public class EmailService : IEmailService
     color: #3a3530;
     margin-bottom: 12px;
   }
-  .platform-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    margin-bottom: 14px;
-  }
-  .platform-list li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 13px;
-    color: #4e4540;
-  }
-  .platform-pill {
-    background: #1a1a1a;
-    color: #d4b896;
-    font-family: 'Jost', sans-serif;
-    font-size: 9px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 4px 10px;
-    min-width: 68px;
-    text-align: center;
-    font-weight: 500;
-  }
-
-  /* Review CTA */
-  .review-panel {
-    background: #1a1a1a;
-    padding: 28px 32px;
-    text-align: center;
-  }
-  .review-panel .review-eyebrow {
-    font-family: 'Jost', sans-serif;
-    font-size: 9px;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    color: #7a6a5a;
-    margin-bottom: 10px;
-  }
-  .review-panel .review-heading {
-    font-family: 'Playfair Display', serif;
-    font-size: 20px;
-    font-style: italic;
-    color: #f7f2eb;
-    margin-bottom: 12px;
-    font-weight: 400;
-  }
-  .review-panel p {
-    color: #a09080;
-    font-size: 13px;
-    margin-bottom: 20px;
-    line-height: 1.7;
-  }
-  .review-btn {
-    display: inline-block;
-    background: #b87265;
-    color: #f7f2eb;
-    font-family: 'Jost', sans-serif;
-    font-size: 10px;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    padding: 13px 32px;
-    text-decoration: none;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .review-google-note {
-    margin-top: 14px;
-    font-size: 12px;
-    color: #6a5a4a;
-    font-style: italic;
-    font-family: 'Libre Baskerville', serif;
-  }
-
   /* Signoff */
   .signoff-name {
     font-family: 'Playfair Display', serif;
@@ -722,7 +658,7 @@ public class EmailService : IEmailService
   <!-- Header / Logo -->
   <div class="header">
     <div class="header-eyebrow">Order Confirmation</div>
-    <div class="logo-text">EdenRelics</div>
+    <div class="logo-text">Eden Relics</div>
     <div class="logo-sub">Curated Vintage &amp; Timeless Pieces</div>
     <div class="header-rule"></div>
   </div>
@@ -731,7 +667,7 @@ public class EmailService : IEmailService
   <div class="section">
     <div class="ornament">· · ✦ · ·</div>
     <p class="greeting">@@GREETING@@</p>
-    <p>Your order has been received and is being carefully prepared for dispatch. Every piece that leaves us is packed with as much care as we put into finding it — we hope it brings you real joy to wear.</p>
+    <p>Your order has been received and is being carefully prepared for dispatch. Every piece that leaves us is packed with as much care as we put into finding it, and we hope it brings you real joy to wear.</p>
     <p>You'll receive a dispatch notification with tracking details shortly.</p>@@GIFT_LINE@@
   </div>
 
@@ -766,54 +702,27 @@ public class EmailService : IEmailService
   <div class="section">
     <div class="care-box">
       <span class="care-title">✦ A Note on Care</span>
-      <p>Vintage pieces are best loved gently. We recommend hand washing in cool water unless otherwise noted. Avoid heat on velvet, silk, or embellishments. If in doubt, do reach out — we're always happy to advise.</p>
+      <p>Vintage pieces are best loved gently. We recommend hand washing in cool water unless otherwise noted. Avoid heat on velvet, silk, or embellishments. If in doubt, do reach out, we're always happy to advise.</p>
     </div>
   </div>
 
   <!-- Social shoutout -->
   <div class="section">
     <p class="social-heading">Come find us.</p>
-    <p>We'd love to stay connected. Follow Eden Relics for new arrivals, behind-the-scenes curation, and the stories behind the pieces.</p>
+    <p>Follow along on Instagram for new arrivals and a look behind the scenes.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:14px;">
       <tr>
-        <td style="padding:4px 12px 4px 0;"><span style="background:#1a1a1a;color:#d4b896;font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;font-weight:500;">Etsy</span></td>
-        <td style="font-size:13px;color:#4e4540;padding:4px 0;">etsy.com/shop/EdenRelicsNorwich</td>
-      </tr>
-      <tr>
-        <td style="padding:4px 12px 4px 0;"><span style="background:#1a1a1a;color:#d4b896;font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;font-weight:500;">Depop</span></td>
-        <td style="font-size:13px;color:#4e4540;padding:4px 0;">@edenrelics</td>
-      </tr>
-      <tr>
-        <td style="padding:4px 12px 4px 0;"><span style="background:#1a1a1a;color:#d4b896;font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;font-weight:500;">Vinted</span></td>
-        <td style="font-size:13px;color:#4e4540;padding:4px 0;">@edenrelics</td>
-      </tr>
-      <tr>
-        <td style="padding:4px 12px 4px 0;"><span style="background:#1a1a1a;color:#d4b896;font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;font-weight:500;">eBay</span></td>
-        <td style="font-size:13px;color:#4e4540;padding:4px 0;">edenrelics</td>
-      </tr>
-      <tr>
-        <td style="padding:4px 12px 4px 0;"><span style="background:#1a1a1a;color:#d4b896;font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;font-weight:500;">Web</span></td>
-        <td style="font-size:13px;color:#4e4540;padding:4px 0;">edenrelics.co.uk</td>
-      </tr>
-      <tr>
         <td style="padding:4px 12px 4px 0;"><span style="background:#1a1a1a;color:#d4b896;font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:4px 10px;font-weight:500;">Instagram</span></td>
-        <td style="font-size:13px;color:#4e4540;padding:4px 0;">@edenrelics</td>
+        <td style="font-size:13px;color:#4e4540;padding:4px 0;"><a href="https://www.instagram.com/edenrelics" style="color:#4e4540;text-decoration:none;">@edenrelics</a></td>
       </tr>
     </table>
-    <p style="font-size:13px; font-style:italic; color:#9a8878; font-family:'Libre Baskerville', serif;">Tag us when your piece arrives — we always love to see where our relics end up.</p>
+    <p style="font-size:13px; font-style:italic; color:#9a8878; font-family:'Libre Baskerville', serif;">Tag us when your piece arrives, we'd love to see where it ends up.</p>
   </div>
-
-  <!-- Review request -->
-  <div class="section" style="padding-bottom:0; padding-top:0;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#1a1a1a" style="background:#1a1a1a;width:100%;">
-      <tr><td style="padding:28px 32px;text-align:center;">
-        <div style="font-family:'Jost',Arial,sans-serif;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:#7a6a5a;margin-bottom:10px;">A small favour</div>
-        <div style="font-family:'Playfair Display',Georgia,serif;font-size:20px;font-style:italic;color:#f7f2eb;margin-bottom:12px;">Would you leave us a review?</div>
-        <p style="color:#a09080;font-size:13px;line-height:1.7;margin-bottom:20px;">Reviews make a genuine difference to a small independent shop. If you're happy with your purchase, even a few words goes a long way — it helps other lovers of vintage find us.</p>
-        <a href="https://maps.app.goo.gl/jG5ku2piUUzWn32w8?g_st=ic" style="display:inline-block;background:#b87265;color:#f7f2eb;font-family:'Jost',Arial,sans-serif;font-size:10px;letter-spacing:3px;text-transform:uppercase;padding:13px 32px;text-decoration:none;font-weight:500;">Leave a Google Review →</a>
-        <p style="margin-top:14px;font-size:12px;color:#a09080;font-style:italic;font-family:'Libre Baskerville',Georgia,serif;">Or search <strong style="color:#9a8878;">Eden Relics Norwich</strong> on Google Maps — every review is read and truly appreciated.</p>
-      </td></tr>
-    </table>
+@@MAILING_LIST@@
+  <!-- Anything not right -->
+  <div class="section">
+    <p class="social-heading">Anything not quite right?</p>
+    <p>Just reply to this email, it comes straight to me and I'll sort it.</p>
   </div>
 
   <!-- Sign-off -->
@@ -845,6 +754,7 @@ public class EmailService : IEmailService
             .Replace("@@PLATFORM@@", WebUtility.HtmlEncode(platformLabel))
             .Replace("@@ITEM_ROWS@@", itemRows)
             .Replace("@@GIFT_LINE@@", giftLine)
+            .Replace("@@MAILING_LIST@@", mailingList)
             .Replace("@@RETURNS_NOTE@@", returnsNote)
             .Replace("@@TOTAL@@", order.Total.ToString("F2"))
             .Replace("@@CONTACT_EMAIL@@", _contactRecipient);

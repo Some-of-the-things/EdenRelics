@@ -140,8 +140,8 @@ public class FakeEmailService : IEmailService
         return Task.CompletedTask;
     }
     public Task SendOwnerSaleNotificationAsync(Eden_Relics_BE.Data.Entities.Order order) => Task.CompletedTask;
-    public Task SendOrderInvoiceEmailAsync(Eden_Relics_BE.Data.Entities.Order order, string? platform = null) => Task.CompletedTask;
-    public string BuildOrderInvoiceHtml(Eden_Relics_BE.Data.Entities.Order order, string? platform = null) => string.Empty;
+    public Task SendOrderInvoiceEmailAsync(Eden_Relics_BE.Data.Entities.Order order, string? platform = null, bool buyerIsSubscriber = false) => Task.CompletedTask;
+    public string BuildOrderInvoiceHtml(Eden_Relics_BE.Data.Entities.Order order, string? platform = null, bool buyerIsSubscriber = false) => string.Empty;
     public Task SendOperatorReminderEmailAsync(string toEmail, string title, string body) => Task.CompletedTask;
 }
 
