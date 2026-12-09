@@ -163,8 +163,12 @@ export class CartComponent implements OnInit {
     if (this.auth.isAuthenticated()) {
       this.auth.getProfile().subscribe({
         next: (profile) => {
+          if (!this.shipping.fullName?.trim()) {
+            this.shipping.fullName = `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim();
+          }
           if (profile.deliveryAddress?.addressLine1) {
             this.shipping = {
+              fullName: this.shipping.fullName,
               addressLine1: profile.deliveryAddress.addressLine1 ?? '',
               addressLine2: profile.deliveryAddress.addressLine2 ?? '',
               city: profile.deliveryAddress.city ?? '',
@@ -247,6 +251,11 @@ export class CartComponent implements OnInit {
   }
 
   placeOrder(): void {
+    const missing = missingShippingFields(this.shipping);
+    if (missing.length) {
+      this.error.set(`Please fill in your ${missing.join(', ')}.`);
+      return;
+    }
     this.processing.set(true);
     this.error.set('');
 
@@ -260,7 +269,8 @@ export class CartComponent implements OnInit {
         items,
         guestEmail: this.auth.isAuthenticated() ? null : this.guestEmail || null,
         shippingAddress: this.shipping,
-        billingAddress: this.billingSameAsShipping ? this.shipping : this.billing,
+        // The name belongs to the delivery address only.
+        billingAddress: this.billingSameAsShipping ? { ...this.shipping, fullName: undefined } : this.billing,
         shippingMethod: this.shippingMethod,
         // Unticking keeps whatever was typed in the (now hidden) fields; only send it for a gift.
         isGift: this.isGift,
@@ -288,4 +298,16 @@ export class CartComponent implements OnInit {
         },
       });
   }
+}
+
+/** The delivery fields still empty, in form order, as the customer would name them. */
+export function missingShippingFields(address: OrderAddress): string[] {
+  const fields: [keyof OrderAddress, string][] = [
+    ['fullName', 'full name'],
+    ['addressLine1', 'address'],
+    ['city', 'town or city'],
+    ['postcode', 'postcode'],
+    ['country', 'country'],
+  ];
+  return fields.filter(([key]) => !address[key]?.trim()).map(([, label]) => label);
 }

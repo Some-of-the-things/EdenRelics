@@ -19,7 +19,8 @@ public record OrderAddressDto(
     string? City,
     string? County,
     string? Postcode,
-    string? Country
+    string? Country,
+    string? FullName = null
 );
 
 public record CreateOrderItemDto(

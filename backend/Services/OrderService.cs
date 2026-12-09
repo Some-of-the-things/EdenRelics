@@ -95,6 +95,13 @@ public class OrderService(
             discountAmount = evaluation.Discount;
         }
 
+        // Stripe Checkout no longer asks for an address, so our checkout's is the only one we get.
+        string? addressError = ValidateShippingAddress(dto.ShippingAddress);
+        if (addressError is not null)
+        {
+            return new CreateOrderResult(null, addressError);
+        }
+
         // Determine shipping cost based on zone
         decimal shippingCost = ShippingZones.GetShippingCost(
             dto.ShippingMethod, dto.ShippingAddress?.Country);
@@ -105,6 +112,7 @@ public class OrderService(
             GuestEmail = userId is null ? dto.GuestEmail!.Trim().ToLowerInvariant() : null,
             ShippingMethod = dto.ShippingMethod ?? "standard",
             ShippingCost = shippingCost,
+            ShipName = Fit(dto.ShippingAddress?.FullName?.Trim() is { Length: > 0 } fullName ? fullName : null, 200),
             ShipAddressLine1 = dto.ShippingAddress?.AddressLine1,
             ShipAddressLine2 = dto.ShippingAddress?.AddressLine2,
             ShipCity = dto.ShippingAddress?.City,
@@ -191,39 +199,6 @@ public class OrderService(
             {
                 { "order_id", order.Id.ToString() }
             },
-            ShippingAddressCollection = new SessionShippingAddressCollectionOptions
-            {
-                AllowedCountries = ["GB"],
-            },
-            ShippingOptions =
-            [
-                new SessionShippingOptionOptions
-                {
-                    ShippingRateData = new SessionShippingOptionShippingRateDataOptions
-                    {
-                        Type = "fixed_amount",
-                        DisplayName = "Free standard delivery",
-                        FixedAmount = new SessionShippingOptionShippingRateDataFixedAmountOptions
-                        {
-                            Amount = 0,
-                            Currency = "gbp",
-                        },
-                        DeliveryEstimate = new SessionShippingOptionShippingRateDataDeliveryEstimateOptions
-                        {
-                            Minimum = new SessionShippingOptionShippingRateDataDeliveryEstimateMinimumOptions
-                            {
-                                Unit = "business_day",
-                                Value = 3,
-                            },
-                            Maximum = new SessionShippingOptionShippingRateDataDeliveryEstimateMaximumOptions
-                            {
-                                Unit = "business_day",
-                                Value = 5,
-                            },
-                        },
-                    },
-                },
-            ],
         };
 
         if (userId is null)
@@ -685,7 +660,8 @@ public class OrderService(
     {
         SessionCollectedInformationShippingDetails? shipping = session.CollectedInformation?.ShippingDetails;
         string? name = shipping?.Name ?? session.CustomerDetails?.Name;
-        if (!string.IsNullOrWhiteSpace(name))
+        // The name typed on our checkout wins; Stripe's (often the cardholder's) only fills a gap.
+        if (string.IsNullOrWhiteSpace(order.ShipName) && !string.IsNullOrWhiteSpace(name))
         {
             order.ShipName = Fit(name.Trim(), 200);
         }
@@ -701,6 +677,20 @@ public class OrderService(
         order.ShipCounty = Fit(address.State, 100);
         order.ShipPostcode = Fit(address.PostalCode, 20);
         order.ShipCountry = Fit(address.Country, 100);
+    }
+
+    /// <summary>Why a checkout's delivery address can't be used, or null if it can.</summary>
+    public static string? ValidateShippingAddress(OrderAddressDto? address)
+    {
+        if (address is null
+            || string.IsNullOrWhiteSpace(address.AddressLine1)
+            || string.IsNullOrWhiteSpace(address.City)
+            || string.IsNullOrWhiteSpace(address.Postcode)
+            || string.IsNullOrWhiteSpace(address.Country))
+        {
+            return "Please enter your delivery address: first line, town or city, postcode and country.";
+        }
+        return null;
     }
 
     private static string? Fit(string? value, int max) =>
