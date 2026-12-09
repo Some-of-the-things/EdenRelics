@@ -261,7 +261,11 @@ public class OrderService(
 
         try
         {
-            Event stripeEvent = EventUtility.ConstructEvent(json, signature, endpointSecret);
+            // The live webhook endpoint was created on an older Stripe API version than the one
+            // Stripe.net pins (2026-02-25.clover vs 2026-06-24.dahlia since the 52.x upgrade). With the
+            // default strict check every event was rejected, so paid orders were never marked paid.
+            // The signature is still verified; only the version check is relaxed.
+            Event stripeEvent = EventUtility.ConstructEvent(json, signature, endpointSecret, throwOnApiVersionMismatch: false);
 
             if (stripeEvent.Type == EventTypes.CheckoutSessionCompleted)
             {
@@ -386,8 +390,9 @@ public class OrderService(
 
             return true;
         }
-        catch (StripeException)
+        catch (StripeException ex)
         {
+            logger.LogWarning(ex, "Rejected Stripe webhook: {Message}", ex.Message);
             return false;
         }
     }
