@@ -337,6 +337,15 @@
   margin: 0.5rem 0 1rem;
 }
 
+.detail__reserved {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-secondary);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
 .detail__price--original {
   text-decoration: line-through;
   color: var(--text-muted);

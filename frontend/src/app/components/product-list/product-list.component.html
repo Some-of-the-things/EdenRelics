@@ -106,7 +106,9 @@
               <span class="product-card__price">{{ (product.salePrice ?? product.price) | currency:'GBP' }}</span>
               <span class="product-card__local-price">{{ (product.salePrice ?? product.price) | localPrice }}</span>
             }
-            @if (product.inStock) {
+            @if (product.inStock && product.reservedUntilUtc) {
+              <span class="product-card__sold-text">Reserved</span>
+            } @else if (product.inStock) {
               <button class="product-card__add-btn" (click)="addToCart(product)">
                 Add to Cart
               </button>

@@ -48,6 +48,8 @@ export interface Product {
   wentLiveAtUtc?: string | null;
   /** Set while the piece is subscribers-only: when it goes public. */
   earlyAccessUntilUtc?: string | null;
+  /** Set while the piece is held for another buyer (their open checkout, or an admin hold). */
+  reservedUntilUtc?: string | null;
   /** Admin form only: put the piece into (or out of) early access when saving. */
   earlyAccess?: boolean;
 }

@@ -61,8 +61,11 @@ public record AdminOrderDto(
     string? GiftTo = null,
     string? ShipName = null,
     OrderAddressDto? ShippingAddress = null,
-    string? ShippingMethod = null
+    string? ShippingMethod = null,
+    DateTime? HeldUntilUtc = null
 );
+
+public record HoldOrderRequest(int Days);
 
 public record UpdateOrderStatusDto(
     string Status

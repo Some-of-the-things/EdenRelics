@@ -10,6 +10,8 @@ public interface IOrderService
     Task<OrderDto?> GetByIdForViewerAsync(Guid id, Guid? userId, bool isAdmin);
     Task<List<AdminOrderDto>> GetAllForAdminAsync();
     Task<AdminOrderDto?> UpdateStatusAsync(Guid id, UpdateOrderStatusDto dto);
+    Task<AdminOrderDto?> HoldForBuyerAsync(Guid orderId, int days);
+    Task<AdminOrderDto?> ReleaseHoldAsync(Guid orderId);
     Task<SendInvoiceResult> SendInvoiceAsync(Guid id, string? platform);
     Task<string?> BuildInvoicePreviewAsync(Guid id, string? platform);
     Task<bool> DeleteAsync(Guid id);

@@ -1013,6 +1013,18 @@
   line-height: 1.4;
 }
 
+.admin__hold {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+}
+
+.admin__hold-note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
 .admin__unpaid {
   display: block;
   margin-top: 0.25rem;

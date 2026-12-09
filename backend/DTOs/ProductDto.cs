@@ -22,7 +22,8 @@ public record ProductDto(
     DateTime CreatedAtUtc,
     string? Material = null,
     DateTime? WentLiveAtUtc = null,
-    DateTime? EarlyAccessUntilUtc = null
+    DateTime? EarlyAccessUntilUtc = null,
+    DateTime? ReservedUntilUtc = null
 );
 
 public record ProductAdminDto(

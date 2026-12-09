@@ -902,6 +902,16 @@
                       {{ invoiceSendingId() === order.id ? 'Sending…' : 'Send invoice' }}
                     </button>
                   </div>
+                  @if (order.status === 'Pending') {
+                    <div class="admin__hold">
+                      @if (order.heldUntilUtc) {
+                        <span class="admin__hold-note">Held for this buyer until {{ order.heldUntilUtc | date:'d MMM, HH:mm' }}</span>
+                        <button class="admin__invoice-btn" (click)="releaseHold(order)">Release hold</button>
+                      } @else {
+                        <button class="admin__invoice-btn" (click)="holdForBuyer(order, 7)">Hold 7 days for this buyer</button>
+                      }
+                    </div>
+                  }
                   <button class="admin__delete-btn" (click)="deleteOrder(order.id)">Delete</button>
                 </td>
               </tr>

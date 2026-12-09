@@ -2184,6 +2184,21 @@ export class AdminPageComponent implements OnInit {
     return filterOrders(this.orders(), this.statusFilter());
   }
 
+  /** Keep an unpaid order's pieces for its buyer, so nobody else can buy them meanwhile. */
+  holdForBuyer(order: AdminOrder, days: number): void {
+    this.orderService.hold(order.id, days).subscribe({
+      next: (updated) => this.orders.update((orders) => orders.map((o) => (o.id === updated.id ? updated : o))),
+      error: () => this.ordersError.set('Failed to hold the pieces.'),
+    });
+  }
+
+  releaseHold(order: AdminOrder): void {
+    this.orderService.releaseHold(order.id).subscribe({
+      next: (updated) => this.orders.update((orders) => orders.map((o) => (o.id === updated.id ? updated : o))),
+      error: () => this.ordersError.set('Failed to release the hold.'),
+    });
+  }
+
   updateOrderStatus(order: AdminOrder, status: string): void {
     this.orderService.updateStatus(order.id, status).subscribe({
       next: (updated) => {

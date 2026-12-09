@@ -17,6 +17,8 @@ export interface AdminOrder {
   shipName?: string | null;
   shippingAddress?: AdminOrderAddress | null;
   shippingMethod?: string | null;
+  /** When an admin hold on this order's pieces for its buyer ends, if there is one. */
+  heldUntilUtc?: string | null;
 }
 
 export interface AdminOrderAddress {
@@ -74,6 +76,15 @@ export class OrderAdminService {
 
   updateStatus(id: string, status: string): Observable<AdminOrder> {
     return this.http.put<AdminOrder>(`${this.apiUrl}/admin/${id}/status`, { status });
+  }
+
+  /** Keep this order's pieces for its buyer for `days` days: nobody else can buy them meanwhile. */
+  hold(id: string, days: number): Observable<AdminOrder> {
+    return this.http.post<AdminOrder>(`${this.apiUrl}/admin/${id}/hold`, { days });
+  }
+
+  releaseHold(id: string): Observable<AdminOrder> {
+    return this.http.delete<AdminOrder>(`${this.apiUrl}/admin/${id}/hold`);
   }
 
   sendInvoice(id: string, platform?: string): Observable<{ sentTo: string }> {
