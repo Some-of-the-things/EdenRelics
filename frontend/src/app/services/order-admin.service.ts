@@ -28,6 +28,23 @@ export interface AdminOrderAddress {
   country: string | null;
 }
 
+/** Orders filter: 'sales' (the default) is every order except unpaid checkouts; 'all' includes them. */
+export type OrderFilter = 'sales' | 'all' | string;
+
+/**
+ * A "Pending" order is a checkout the buyer opened but never paid for: the order is saved before
+ * they reach Stripe. Those aren't sales, so the default view leaves them out.
+ */
+export function filterOrders(orders: AdminOrder[], filter: OrderFilter): AdminOrder[] {
+  if (filter === 'all') {
+    return orders;
+  }
+  if (filter === 'sales') {
+    return orders.filter((o) => o.status !== 'Pending');
+  }
+  return orders.filter((o) => o.status === filter);
+}
+
 /** The lines of an order's postal label (recipient name first), skipping blanks. Empty when there's no address. */
 export function shippingLines(order: Pick<AdminOrder, 'shipName' | 'shippingAddress'>): string[] {
   const a = order.shippingAddress;

@@ -791,9 +791,10 @@
       <label class="admin__filter-label">
         <span>Status</span>
         <select [(ngModel)]="statusFilter" (ngModelChange)="statusFilter.set($event)">
-          <option value="all">All</option>
+          <option value="sales">Sales (paid orders)</option>
+          <option value="all">Everything, incl. unpaid checkouts</option>
           @for (s of statuses; track s) {
-            <option [value]="s">{{ s }}</option>
+            <option [value]="s">{{ s === 'Pending' ? 'Unpaid checkouts' : s }}</option>
           }
         </select>
       </label>
@@ -855,7 +856,12 @@
                     }
                   </ul>
                 </td>
-                <td>{{ order.total | currency:'GBP' }}</td>
+                <td>
+                  {{ order.total | currency:'GBP' }}
+                  @if (order.status === 'Pending') {
+                    <span class="admin__unpaid">Not paid: checkout not completed</span>
+                  }
+                </td>
                 <td>
                   <select
                     class="admin__status-select"

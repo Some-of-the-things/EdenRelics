@@ -37,7 +37,7 @@ import {
 import { SeoService } from '../../services/seo.service';
 import { AuthService } from '../../services/auth.service';
 import { ProductService } from '../../services/product.service';
-import { OrderAdminService, AdminOrder, shippingLines } from '../../services/order-admin.service';
+import { OrderAdminService, AdminOrder, filterOrders, shippingLines } from '../../services/order-admin.service';
 import { environment } from '../../../environments/environment';
 import { BrandingService, Branding } from '../../services/branding.service';
 import { ContentService } from '../../services/content.service';
@@ -524,7 +524,7 @@ export class AdminPageComponent implements OnInit {
   // Marketplace shown on a manually-sent invoice, tracked per order id.
   readonly invoicePlatforms = ['edenrelics.co.uk', 'Etsy', 'Depop', 'Vinted', 'eBay'];
   readonly invoicePlatform = signal<Record<string, string>>({});
-  readonly statusFilter = signal<string>('all');
+  readonly statusFilter = signal<string>('sales');
 
   readonly statuses = ['Pending', 'Paid', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
 
@@ -2181,9 +2181,7 @@ export class AdminPageComponent implements OnInit {
   }
 
   get filteredOrders(): AdminOrder[] {
-    const filter = this.statusFilter();
-    if (filter === 'all') return this.orders();
-    return this.orders().filter((o) => o.status === filter);
+    return filterOrders(this.orders(), this.statusFilter());
   }
 
   updateOrderStatus(order: AdminOrder, status: string): void {
