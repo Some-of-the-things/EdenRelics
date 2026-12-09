@@ -87,8 +87,8 @@ public class EarlyAccessTests : IClassFixture<ApiFactory>
         HttpClient admin = await AdminClient("ea-admin1@example.com");
         ProductRow piece = await ListPiece(admin, "Early Paisley Maxi");
         Assert.NotNull(piece.EarlyAccessUntilUtc);
-        // Default window: about 48 hours.
-        Assert.InRange(piece.EarlyAccessUntilUtc!.Value, DateTime.UtcNow.AddHours(47), DateTime.UtcNow.AddHours(49));
+        // Default window: about 24 hours.
+        Assert.InRange(piece.EarlyAccessUntilUtc!.Value, DateTime.UtcNow.AddHours(23), DateTime.UtcNow.AddHours(25));
 
         HttpClient anon = _factory.CreateClient();
         Assert.DoesNotContain(piece.Id, await PublicIds(anon));
