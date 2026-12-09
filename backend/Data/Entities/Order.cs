@@ -8,6 +8,9 @@ public class Order : BaseEntity
     public string Status { get; set; } = "Pending";
     public decimal Total { get; set; }
     public string? StripeSessionId { get; set; }
+
+    /// <summary>When Stripe's payment page for this order closes. Until then its pieces are held (see CheckoutHoldService).</summary>
+    public DateTime? CheckoutExpiresAtUtc { get; set; }
     public List<OrderItem> Items { get; set; } = [];
 
     // Shipping
@@ -15,7 +18,7 @@ public class Order : BaseEntity
     public decimal ShippingCost { get; set; }
 
     // Shipping address
-    /// <summary>Recipient name from Stripe Checkout. The checkout form doesn't ask guests for a name.</summary>
+    /// <summary>Recipient name, typed on our checkout (older orders: from Stripe Checkout, if at all).</summary>
     public string? ShipName { get; set; }
     public string? ShipAddressLine1 { get; set; }
     public string? ShipAddressLine2 { get; set; }

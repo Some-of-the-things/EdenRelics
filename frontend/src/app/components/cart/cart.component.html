@@ -63,6 +63,10 @@
         <section class="checkout__section">
           <h2 class="checkout__heading">Shipping Address</h2>
           <label class="checkout__field">
+            <span>Full name</span>
+            <input type="text" [(ngModel)]="shipping.fullName" name="shipName" autocomplete="shipping name" required />
+          </label>
+          <label class="checkout__field">
             <span>Address line 1</span>
             <input type="text" [(ngModel)]="shipping.addressLine1" name="shipLine1" required />
           </label>

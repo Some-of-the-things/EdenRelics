@@ -19,7 +19,8 @@ public record OrderAddressDto(
     string? City,
     string? County,
     string? Postcode,
-    string? Country
+    string? Country,
+    string? FullName = null
 );
 
 public record CreateOrderItemDto(
@@ -60,8 +61,12 @@ public record AdminOrderDto(
     string? GiftTo = null,
     string? ShipName = null,
     OrderAddressDto? ShippingAddress = null,
-    string? ShippingMethod = null
+    string? ShippingMethod = null,
+    DateTime? HeldUntilUtc = null
 );
+
+/// <summary>Hold an order's pieces for its buyer until this moment (UTC).</summary>
+public record HoldOrderRequest(DateTime UntilUtc);
 
 public record UpdateOrderStatusDto(
     string Status

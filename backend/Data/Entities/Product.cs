@@ -95,6 +95,12 @@ public class Product : BaseEntity
     /// </summary>
     public DateTime? EarlyAccessUntilUtc { get; set; }
 
+    /// <summary>Set by an admin to keep this piece for one customer: only they can buy it until <see cref="HeldUntilUtc"/>.</summary>
+    public string? HeldForEmail { get; set; }
+
+    /// <summary>When an admin hold for <see cref="HeldForEmail"/> ends.</summary>
+    public DateTime? HeldUntilUtc { get; set; }
+
     /// <summary>True while the piece is Live but still in its subscribers-only window.</summary>
     public bool IsEarlyAccessAt(DateTime utcNow) => Status == ProductStatus.Live && EarlyAccessUntilUtc > utcNow;
 

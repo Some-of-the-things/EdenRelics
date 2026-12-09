@@ -791,9 +791,10 @@
       <label class="admin__filter-label">
         <span>Status</span>
         <select [(ngModel)]="statusFilter" (ngModelChange)="statusFilter.set($event)">
-          <option value="all">All</option>
+          <option value="sales">Sales (paid orders)</option>
+          <option value="all">Everything, incl. unpaid checkouts</option>
           @for (s of statuses; track s) {
-            <option [value]="s">{{ s }}</option>
+            <option [value]="s">{{ s === 'Pending' ? 'Unpaid checkouts' : s }}</option>
           }
         </select>
       </label>
@@ -855,7 +856,12 @@
                     }
                   </ul>
                 </td>
-                <td>{{ order.total | currency:'GBP' }}</td>
+                <td>
+                  {{ order.total | currency:'GBP' }}
+                  @if (order.status === 'Pending') {
+                    <span class="admin__unpaid">Not paid: checkout not completed</span>
+                  }
+                </td>
                 <td>
                   <select
                     class="admin__status-select"
@@ -896,6 +902,21 @@
                       {{ invoiceSendingId() === order.id ? 'Sending…' : 'Send invoice' }}
                     </button>
                   </div>
+                  @if (order.status === 'Pending') {
+                    <div class="admin__hold">
+                      @if (order.heldUntilUtc) {
+                        <span class="admin__hold-note">Held for this buyer until {{ order.heldUntilUtc | date:'EEE d MMM y, HH:mm' }}</span>
+                      }
+                      <label class="admin__hold-label">
+                        <span>{{ order.heldUntilUtc ? 'Change hold to the end of' : 'Hold for this buyer until the end of' }}</span>
+                        <input type="date" [min]="holdMinDate()" [ngModel]="holdDateFor(order.id)" (ngModelChange)="setHoldDate(order.id, $event)" />
+                      </label>
+                      <button class="admin__invoice-btn" (click)="holdForBuyer(order)">{{ order.heldUntilUtc ? 'Update hold' : 'Hold' }}</button>
+                      @if (order.heldUntilUtc) {
+                        <button class="admin__invoice-btn" (click)="releaseHold(order)">Release hold</button>
+                      }
+                    </div>
+                  }
                   <button class="admin__delete-btn" (click)="deleteOrder(order.id)">Delete</button>
                 </td>
               </tr>

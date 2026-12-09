@@ -67,6 +67,32 @@ public class OrdersController(IOrderService orders) : ControllerBase
         return updated is null ? NotFound() : Ok(updated);
     }
 
+    /// <summary>Keep this order's pieces for its buyer until a chosen time: nobody else can buy them meanwhile.</summary>
+    [HttpPost("admin/{id:guid}/hold")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<AdminOrderDto>> Hold(Guid id, HoldOrderRequest request)
+    {
+        DateTime until = request.UntilUtc.ToUniversalTime();
+        if (until <= DateTime.UtcNow)
+        {
+            return BadRequest("Choose a hold end in the future.");
+        }
+        if (until > DateTime.UtcNow.AddYears(1))
+        {
+            return BadRequest("A hold can last up to a year.");
+        }
+        AdminOrderDto? updated = await orders.HoldForBuyerAsync(id, until);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    [HttpDelete("admin/{id:guid}/hold")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<AdminOrderDto>> ReleaseHold(Guid id)
+    {
+        AdminOrderDto? updated = await orders.ReleaseHoldAsync(id);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
     [HttpPost("admin/{id:guid}/send-invoice")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SendInvoice(Guid id, [FromBody] SendInvoiceRequest? body = null)

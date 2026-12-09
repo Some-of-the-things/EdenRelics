@@ -591,6 +591,7 @@ public class EdenRelicsDbContext : DbContext
 
         modelBuilder.Entity<Product>(entity =>
         {
+            entity.Property(p => p.HeldForEmail).HasMaxLength(256);
             entity.Property(p => p.Price).HasPrecision(10, 2);
             entity.Property(p => p.SalePrice).HasPrecision(10, 2);
             entity.Property(p => p.CostPrice).HasPrecision(10, 2);

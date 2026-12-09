@@ -18,6 +18,7 @@ public class OrderService(
     IHttpContextAccessor httpContext,
     IConfiguration configuration,
     IEmailService emailService,
+    ICheckoutHoldService holds,
     ILogger<OrderService> logger) : IOrderService
 {
     public async Task<CreateOrderResult> CreateAsync(CreateOrderDto dto, Guid? userId)
@@ -95,6 +96,28 @@ public class OrderService(
             discountAmount = evaluation.Discount;
         }
 
+        // One-of-one stock: refuse a piece someone else is paying for right now.
+        string? buyerEmail = dto.GuestEmail;
+        if (userId is Guid buyerId)
+        {
+            buyerEmail = (await users.GetByIdAsync(buyerId))?.Email;
+        }
+        Dictionary<Guid, DateTime> heldByOthers = await holds.HeldByOthersAsync(dto.Items.Select(i => i.ProductId), userId, buyerEmail);
+        if (heldByOthers.Count > 0)
+        {
+            Product held = orderProducts.First(p => heldByOthers.ContainsKey(p.Id));
+            string until = DescribeUkTime(heldByOthers[held.Id]);
+            return new CreateOrderResult(null,
+                $"{held.Name} is reserved for another customer right now. If they don't buy it, it will be available again at {until}.");
+        }
+
+        // Stripe Checkout no longer asks for an address, so our checkout's is the only one we get.
+        string? addressError = ValidateShippingAddress(dto.ShippingAddress);
+        if (addressError is not null)
+        {
+            return new CreateOrderResult(null, addressError);
+        }
+
         // Determine shipping cost based on zone
         decimal shippingCost = ShippingZones.GetShippingCost(
             dto.ShippingMethod, dto.ShippingAddress?.Country);
@@ -105,6 +128,7 @@ public class OrderService(
             GuestEmail = userId is null ? dto.GuestEmail!.Trim().ToLowerInvariant() : null,
             ShippingMethod = dto.ShippingMethod ?? "standard",
             ShippingCost = shippingCost,
+            ShipName = Fit(dto.ShippingAddress?.FullName?.Trim() is { Length: > 0 } fullName ? fullName : null, 200),
             ShipAddressLine1 = dto.ShippingAddress?.AddressLine1,
             ShipAddressLine2 = dto.ShippingAddress?.AddressLine2,
             ShipCity = dto.ShippingAddress?.City,
@@ -191,39 +215,8 @@ public class OrderService(
             {
                 { "order_id", order.Id.ToString() }
             },
-            ShippingAddressCollection = new SessionShippingAddressCollectionOptions
-            {
-                AllowedCountries = ["GB"],
-            },
-            ShippingOptions =
-            [
-                new SessionShippingOptionOptions
-                {
-                    ShippingRateData = new SessionShippingOptionShippingRateDataOptions
-                    {
-                        Type = "fixed_amount",
-                        DisplayName = "Free standard delivery",
-                        FixedAmount = new SessionShippingOptionShippingRateDataFixedAmountOptions
-                        {
-                            Amount = 0,
-                            Currency = "gbp",
-                        },
-                        DeliveryEstimate = new SessionShippingOptionShippingRateDataDeliveryEstimateOptions
-                        {
-                            Minimum = new SessionShippingOptionShippingRateDataDeliveryEstimateMinimumOptions
-                            {
-                                Unit = "business_day",
-                                Value = 3,
-                            },
-                            Maximum = new SessionShippingOptionShippingRateDataDeliveryEstimateMaximumOptions
-                            {
-                                Unit = "business_day",
-                                Value = 5,
-                            },
-                        },
-                    },
-                },
-            ],
+            // The payment page closes when the hold on the pieces ends.
+            ExpiresAt = DateTime.UtcNow.Add(CheckoutHoldService.HoldLength).AddSeconds(30),
         };
 
         if (userId is null)
@@ -250,6 +243,7 @@ public class OrderService(
         Session session = await service.CreateAsync(sessionOptions);
 
         order.StripeSessionId = session.Id;
+        order.CheckoutExpiresAtUtc = session.ExpiresAt.ToUniversalTime();
         await orders.UpdateAsync(order);
 
         return new CreateOrderResult(new CheckoutResponseDto(order.Id, session.Url!), null);
@@ -444,7 +438,7 @@ public class OrderService(
             .OrderByDescending(o => o.CreatedAtUtc)
             .ToListAsync();
 
-        return rows.Select(ToAdminDto).ToList();
+        return await WithHoldsAsync(rows);
     }
 
     public async Task<AdminOrderDto?> UpdateStatusAsync(Guid id, UpdateOrderStatusDto dto)
@@ -470,7 +464,7 @@ public class OrderService(
 
         await orders.UpdateAsync(order);
 
-        return ToAdminDto(order);
+        return await ToAdminDtoWithHoldAsync(order);
     }
 
     public async Task<SendInvoiceResult> SendInvoiceAsync(Guid id, string? platform)
@@ -685,7 +679,8 @@ public class OrderService(
     {
         SessionCollectedInformationShippingDetails? shipping = session.CollectedInformation?.ShippingDetails;
         string? name = shipping?.Name ?? session.CustomerDetails?.Name;
-        if (!string.IsNullOrWhiteSpace(name))
+        // The name typed on our checkout wins; Stripe's (often the cardholder's) only fills a gap.
+        if (string.IsNullOrWhiteSpace(order.ShipName) && !string.IsNullOrWhiteSpace(name))
         {
             order.ShipName = Fit(name.Trim(), 200);
         }
@@ -701,6 +696,101 @@ public class OrderService(
         order.ShipCounty = Fit(address.State, 100);
         order.ShipPostcode = Fit(address.PostalCode, 20);
         order.ShipCountry = Fit(address.Country, 100);
+    }
+
+    /// <summary>Why a checkout's delivery address can't be used, or null if it can.</summary>
+    public static string? ValidateShippingAddress(OrderAddressDto? address)
+    {
+        if (address is null
+            || string.IsNullOrWhiteSpace(address.AddressLine1)
+            || string.IsNullOrWhiteSpace(address.City)
+            || string.IsNullOrWhiteSpace(address.Postcode)
+            || string.IsNullOrWhiteSpace(address.Country))
+        {
+            return "Please enter your delivery address: first line, town or city, postcode and country.";
+        }
+        return null;
+    }
+
+    private static readonly TimeZoneInfo UkTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+
+    /// <summary>"14:05" for later today (UK time), otherwise "16 December at 14:05".</summary>
+    public static string DescribeUkTime(DateTime utc)
+    {
+        DateTime uk = TimeZoneInfo.ConvertTimeFromUtc(utc, UkTime);
+        DateTime today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, UkTime).Date;
+        System.Globalization.CultureInfo gb = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+        return uk.Date == today ? uk.ToString("HH:mm", gb) : uk.ToString("d MMMM 'at' HH:mm", gb);
+    }
+
+    /// <summary>Admin: keep every piece in this order for its buyer until <paramref name="untilUtc"/>. Only they can buy them meanwhile.</summary>
+    public async Task<AdminOrderDto?> HoldForBuyerAsync(Guid orderId, DateTime untilUtc)
+    {
+        Order? order = await orders.Query().Include(o => o.Items).Include(o => o.User).FirstOrDefaultAsync(o => o.Id == orderId);
+        string? email = CheckoutHoldService.Normalise(order?.User?.Email ?? order?.GuestEmail);
+        if (order is null || email is null)
+        {
+            return null;
+        }
+        DateTime until = DateTime.SpecifyKind(untilUtc.ToUniversalTime(), DateTimeKind.Utc);
+        foreach (OrderItem item in order.Items)
+        {
+            Product? product = await products.GetByIdAsync(item.ProductId);
+            if (product is null || product.Status != ProductStatus.Live)
+            {
+                continue;
+            }
+            product.HeldForEmail = email;
+            product.HeldUntilUtc = until;
+            await products.UpdateAsync(product);
+        }
+        return await ToAdminDtoWithHoldAsync(order);
+    }
+
+    /// <summary>Admin: end the hold on this order's pieces for its buyer.</summary>
+    public async Task<AdminOrderDto?> ReleaseHoldAsync(Guid orderId)
+    {
+        Order? order = await orders.Query().Include(o => o.Items).Include(o => o.User).FirstOrDefaultAsync(o => o.Id == orderId);
+        if (order is null)
+        {
+            return null;
+        }
+        string? email = CheckoutHoldService.Normalise(order.User?.Email ?? order.GuestEmail);
+        foreach (OrderItem item in order.Items)
+        {
+            Product? product = await products.GetByIdAsync(item.ProductId);
+            if (product is null || product.HeldForEmail is null || product.HeldForEmail != email)
+            {
+                continue;
+            }
+            product.HeldForEmail = null;
+            product.HeldUntilUtc = null;
+            await products.UpdateAsync(product);
+        }
+        return await ToAdminDtoWithHoldAsync(order);
+    }
+
+    private async Task<AdminOrderDto> ToAdminDtoWithHoldAsync(Order order) =>
+        (await WithHoldsAsync([order])).Single();
+
+    /// <summary>Admin rows, each with when an admin hold for its buyer ends (if any of its pieces is held for them).</summary>
+    private async Task<List<AdminOrderDto>> WithHoldsAsync(List<Order> rows)
+    {
+        List<Guid> productIds = rows.SelectMany(o => o.Items.Select(i => i.ProductId)).Distinct().ToList();
+        DateTime now = DateTime.UtcNow;
+        var held = await products.Query()
+            .Where(p => productIds.Contains(p.Id) && p.HeldForEmail != null && p.HeldUntilUtc > now)
+            .Select(p => new { p.Id, p.HeldForEmail, p.HeldUntilUtc })
+            .ToListAsync();
+        return rows.Select(o =>
+        {
+            string? email = CheckoutHoldService.Normalise(o.User?.Email ?? o.GuestEmail);
+            DateTime? until = held
+                .Where(h => h.HeldForEmail == email && o.Items.Any(i => i.ProductId == h.Id))
+                .Select(h => h.HeldUntilUtc)
+                .Max();
+            return ToAdminDto(o) with { HeldUntilUtc = until };
+        }).ToList();
     }
 
     private static string? Fit(string? value, int max) =>

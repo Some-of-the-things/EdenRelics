@@ -41,6 +41,8 @@ public class ProductsController : ControllerBase
     /// <summary>Sanity ceiling on one bulk sale-price request — well above the whole catalogue.</summary>
     private const int MaxBulkSaleProducts = 500;
 
+    private readonly ICheckoutHoldService _holds;
+
     public ProductsController(
         IRepository<Product> repository,
         IRepository<Favourite> favouriteRepository,
@@ -53,8 +55,10 @@ public class ProductsController : ControllerBase
         IConfiguration config,
         ISalesLedgerService salesLedger,
         IEarlyAccessService earlyAccess,
+        ICheckoutHoldService holds,
         ILogger<ProductsController> logger)
     {
+        _holds = holds;
         _earlyAccess = earlyAccess;
         _repository = repository;
         _favouriteRepository = favouriteRepository;
@@ -91,7 +95,8 @@ public class ProductsController : ControllerBase
         {
             visible = visible.Where(p => !p.IsEarlyAccessAt(now)).ToList();
         }
-        return Ok(visible.Select(p => ToDto(p, locale)));
+        Dictionary<Guid, DateTime> holds = await _holds.ActiveHoldsAsync();
+        return Ok(visible.Select(p => ToDto(p, locale, holds)));
     }
 
     /// <summary>
@@ -111,7 +116,8 @@ public class ProductsController : ControllerBase
             .Where(p => p.Status == ProductStatus.Live && p.EarlyAccessUntilUtc > now)
             .OrderBy(p => p.EarlyAccessUntilUtc)
             .ToListAsync();
-        return Ok(new EarlyAccessListDto(true, pieces.Select(p => ToDto(p, locale)).ToList()));
+        Dictionary<Guid, DateTime> holds = await _holds.ActiveHoldsAsync();
+        return Ok(new EarlyAccessListDto(true, pieces.Select(p => ToDto(p, locale, holds)).ToList()));
     }
 
     private async Task<bool> HasEarlyAccessAsync()
@@ -136,7 +142,7 @@ public class ProductsController : ControllerBase
         {
             return NotFound();
         }
-        return Ok(ToDto(product, locale));
+        return Ok(ToDto(product, locale, await _holds.ActiveHoldsAsync()));
     }
 
     [HttpGet("by-slug/{slug}")]
@@ -156,7 +162,7 @@ public class ProductsController : ControllerBase
         {
             return NotFound();
         }
-        return Ok(ToDto(product, locale));
+        return Ok(ToDto(product, locale, await _holds.ActiveHoldsAsync()));
     }
 
     /// <summary>Days a sold product's page stays live before the edge layer 301s it away.</summary>
@@ -249,7 +255,8 @@ public class ProductsController : ControllerBase
             return Ok(products.Select(ToAdminDto));
         }
         DateTime now = DateTime.UtcNow;
-        return Ok(products.Where(p => p.Status == ProductStatus.Live && !p.IsEarlyAccessAt(now)).Select(p => ToDto(p, locale)));
+        Dictionary<Guid, DateTime> holds = await _holds.ActiveHoldsAsync();
+        return Ok(products.Where(p => p.Status == ProductStatus.Live && !p.IsEarlyAccessAt(now)).Select(p => ToDto(p, locale, holds)));
     }
 
     [HttpPost]
@@ -1318,7 +1325,7 @@ public class ProductsController : ControllerBase
         return null;
     }
 
-    private static ProductDto ToDto(Product p, string? locale = null)
+    private static ProductDto ToDto(Product p, string? locale = null, IReadOnlyDictionary<Guid, DateTime>? holds = null)
     {
         string name = p.Name;
         string description = p.Description;
@@ -1338,7 +1345,8 @@ public class ProductsController : ControllerBase
 
         return new(p.Id, name, p.Slug, description, p.Price, p.SalePrice, showReduction, discountPercent, p.Era,
             p.Category, p.Size, p.Condition, p.ImageUrl, p.AdditionalImageUrls, p.VideoUrls, p.IsLive, p.CreatedAtUtc, p.Material, p.WentLiveAtUtc,
-            p.IsEarlyAccessAt(DateTime.UtcNow) ? p.EarlyAccessUntilUtc : null);
+            p.IsEarlyAccessAt(DateTime.UtcNow) ? p.EarlyAccessUntilUtc : null,
+            holds is not null && holds.TryGetValue(p.Id, out DateTime reservedUntil) ? reservedUntil : null);
     }
 
     // JSON date-only values ("2026-05-28") deserialise into DateTime with

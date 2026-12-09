@@ -10,6 +10,8 @@ export interface CreateOrderItem {
 }
 
 export interface OrderAddress {
+  /** Who the parcel is addressed to. Only sent with the delivery address. */
+  fullName?: string;
   addressLine1: string;
   addressLine2?: string;
   city: string;
