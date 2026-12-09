@@ -23,7 +23,7 @@
             <div class="ea__body">
               <h2 class="ea__name"><a [routerLink]="['/product', p.slug || p.id]">{{ p.name }}</a></h2>
               <p class="ea__meta">{{ p.era }} · Size {{ p.size }}</p>
-              <p class="ea__price">{{ (p.salePrice ?? p.price) | currency: 'GBP' }}</p>
+              <p class="ea__price"><app-card-price [product]="p" /></p>
               @if (p.earlyAccessUntilUtc) {
                 <p class="ea__release">Public from {{ p.earlyAccessUntilUtc | date: 'EEE d MMM, h:mm a' }}</p>
               }

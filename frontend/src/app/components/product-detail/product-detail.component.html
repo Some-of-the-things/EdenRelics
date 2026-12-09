@@ -175,7 +175,7 @@
                   decoding="async"
                 />
                 <span class="detail__related-name">{{ piece.name }}</span>
-                <span class="detail__related-price">{{ (piece | shownPrice) | currency:'GBP' }}</span>
+                <span class="detail__related-price"><app-card-price [product]="piece" /></span>
               </a>
             </li>
           }

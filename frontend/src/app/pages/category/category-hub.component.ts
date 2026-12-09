@@ -1,4 +1,4 @@
-import { ShownPricePipe } from '../../pipes/shown-price.pipe';
+import { CardPriceComponent } from '../../components/card-price/card-price.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +10,7 @@ import {
   RESPONSE_INIT,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { CurrencyPipe, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SeoService } from '../../services/seo.service';
 import { ProductStore } from '../../store/product.store';
@@ -27,7 +27,7 @@ import { CategoryHub, LookForPoint, findHub } from './category.data';
  */
 @Component({
   selector: 'app-category-hub',
-  imports: [ShownPricePipe, RouterLink, CurrencyPipe],
+  imports: [CardPriceComponent, RouterLink],
   templateUrl: './category-hub.component.html',
   styleUrl: './category.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

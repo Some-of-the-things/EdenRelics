@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { CardPriceComponent } from '../../components/card-price/card-price.component';
 import { Router, RouterLink } from '@angular/router';
 import { SeoService } from '../../services/seo.service';
 import { HomeSectionsService, SectionPage } from '../../services/home-sections.service';
@@ -25,7 +25,7 @@ import { normaliseSectionPath, reservedFirstSegments, sectionPathState } from '.
  */
 @Component({
   selector: 'app-not-found',
-  imports: [RouterLink, CurrencyPipe],
+  imports: [RouterLink, CardPriceComponent],
   templateUrl: './not-found.component.html',
   styleUrls: ['../collections/collections.scss', './not-found.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
