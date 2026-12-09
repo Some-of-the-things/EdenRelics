@@ -33,6 +33,7 @@
               <li class="designer-product">
                 <a [routerLink]="['/product', product.slug || product.id]" class="designer-product__link">
                   <div class="designer-product__image-wrap">
+                    <app-product-badge [product]="product" />
                     @if (product.imageUrl) {
                       <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
                     }
@@ -41,9 +42,6 @@
                     <h3 class="designer-product__name">{{ product.name }}</h3>
                     <span class="designer-product__price">
                       <app-card-price [product]="product" />
-                      @if (!product.inStock) {
-                        <span class="designer-product__sold">Sold</span>
-                      }
                     </span>
                   </div>
                 </a>

@@ -22,6 +22,7 @@
           <li class="collection-product">
             <a [routerLink]="['/product', product.slug || product.id]" class="collection-product__link">
               <div class="collection-product__image-wrap">
+                <app-product-badge [product]="product" />
                 @if (product.imageUrl) {
                   <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
                 }

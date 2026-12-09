@@ -13,6 +13,7 @@ public class OrderService(
     IRepository<Product> products,
     IRepository<Transaction> transactions,
     IRepository<User> users,
+    IRepository<MailingListSubscriber> subscribers,
     ISignupOfferService signupOffer,
     IEarlyAccessService earlyAccess,
     IHttpContextAccessor httpContext,
@@ -371,7 +372,7 @@ public class OrderService(
                             // fail the webhook — Stripe would retry and double-process the sale.
                             try
                             {
-                                await emailService.SendOrderInvoiceEmailAsync(order);
+                                await emailService.SendOrderInvoiceEmailAsync(order, null, await IsSubscriberAsync(order));
                             }
                             catch (Exception ex)
                             {
@@ -487,7 +488,7 @@ public class OrderService(
 
         try
         {
-            await emailService.SendOrderInvoiceEmailAsync(order, platform);
+            await emailService.SendOrderInvoiceEmailAsync(order, platform, await IsSubscriberAsync(order));
             return new SendInvoiceResult(SendInvoiceOutcome.Sent, recipient);
         }
         catch (Exception ex)
@@ -509,7 +510,7 @@ public class OrderService(
             return null;
         }
 
-        return emailService.BuildOrderInvoiceHtml(order, platform);
+        return emailService.BuildOrderInvoiceHtml(order, platform, await IsSubscriberAsync(order));
     }
 
     public async Task<bool> DeleteAsync(Guid id)
@@ -649,6 +650,17 @@ public class OrderService(
             i.ProductId, i.ProductName, i.UnitPrice, i.Quantity
         )).ToList()
     );
+
+    /// <summary>Whether the buyer is on the mailing list (and hasn't unsubscribed), so their confirmation skips the sign-up ask.</summary>
+    private async Task<bool> IsSubscriberAsync(Order order)
+    {
+        string? email = (order.User?.Email ?? order.GuestEmail)?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(email))
+        {
+            return false;
+        }
+        return await subscribers.Query().AnyAsync(s => s.Email.ToLower() == email && !s.Unsubscribed);
+    }
 
     private static AdminOrderDto ToAdminDto(Order o) => new(
         o.Id,

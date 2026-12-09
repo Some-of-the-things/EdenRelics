@@ -10,6 +10,7 @@ import { Product } from '../../models/product.model';
 import { CategoryService, SubCategory } from '../../services/category.service';
 import { followMissingSubCategory, paragraphs } from '../../utils/category-redirect';
 import { DesignerProfile, findDesignerBySlug } from './designers.data';
+import { ProductBadgeComponent } from '../../components/product-badge/product-badge.component';
 
 /**
  * A designer / label page under /designers. The page itself (name, slug, short text, SEO,
@@ -19,7 +20,7 @@ import { DesignerProfile, findDesignerBySlug } from './designers.data';
  */
 @Component({
   selector: 'app-designer-page',
-  imports: [CardPriceComponent, RouterLink],
+  imports: [ProductBadgeComponent, CardPriceComponent, RouterLink],
   templateUrl: './designer-page.component.html',
   styleUrl: './designers.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

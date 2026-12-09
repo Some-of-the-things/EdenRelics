@@ -66,13 +66,7 @@
             <div class="product-card__image product-card__image--placeholder" role="img" [attr.aria-label]="product.name"></div>
           }
           <span class="product-card__era">{{ product.era }}</span>
-          @if (!product.inStock) {
-            <span class="product-card__sold-badge">Sold</span>
-          } @else if (product.earlyAccessUntilUtc) {
-            <span class="product-card__sale-badge product-card__sale-badge--early">Early access</span>
-          } @else if (product.showReduction) {
-            <span class="product-card__sale-badge">{{ product.discountPercent }}% off</span>
-          }
+          <app-product-badge [product]="product" />
           <button
             class="product-card__fav"
             [class.product-card__fav--active]="isFavourite(product.id)"
@@ -106,14 +100,18 @@
               <span class="product-card__price">{{ (product.salePrice ?? product.price) | currency:'GBP' }}</span>
               <span class="product-card__local-price">{{ (product.salePrice ?? product.price) | localPrice }}</span>
             }
-            @if (product.inStock && product.reservedUntilUtc) {
-              <span class="product-card__sold-text">Reserved</span>
-            } @else if (product.inStock) {
-              <button class="product-card__add-btn" (click)="addToCart(product)">
-                Add to Cart
-              </button>
-            } @else {
-              <span class="product-card__sold-text">Sold Out</span>
+            @switch (availability(product)) {
+              @case ('sold') {
+                <span class="product-card__sold-text">Sold Out</span>
+              }
+              @case ('reserved') {
+                <span class="product-card__sold-text">Reserved</span>
+              }
+              @default {
+                <button class="product-card__add-btn" (click)="addToCart(product)">
+                  Add to Cart
+                </button>
+              }
             }
           </div>
           @if (getCartCount(product.id) > 0) {

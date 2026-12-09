@@ -17,6 +17,7 @@ import { Product } from '../../models/product.model';
 import { orderedProductsById } from '../collections/collections.data';
 import { routes } from '../../app.routes';
 import { normaliseSectionPath, reservedFirstSegments, sectionPathState } from '../../utils/section-page-path';
+import { ProductBadgeComponent } from '../../components/product-badge/product-badge.component';
 
 /**
  * The catch-all route. Before saying "Page not found" it asks whether a custom homepage section
@@ -25,7 +26,7 @@ import { normaliseSectionPath, reservedFirstSegments, sectionPathState } from '.
  */
 @Component({
   selector: 'app-not-found',
-  imports: [RouterLink, CardPriceComponent],
+  imports: [ProductBadgeComponent, RouterLink, CardPriceComponent],
   templateUrl: './not-found.component.html',
   styleUrls: ['../collections/collections.scss', './not-found.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

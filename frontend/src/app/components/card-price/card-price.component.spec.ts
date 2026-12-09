@@ -56,3 +56,4 @@ describe('CardPriceComponent', () => {
     expect(el.textContent).toContain('£45.00');
   });
 });
+

@@ -16,6 +16,7 @@ import { imageSrcAt, imageSrcset } from '../../utils/image-variant-loader';
 import { environment } from '../../../environments/environment';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SignupOfferService } from '../../services/signup-offer.service';
+import { ProductBadgeComponent } from '../../components/product-badge/product-badge.component';
 
 interface BlogPostSummary {
   id: string;
@@ -29,7 +30,7 @@ interface BlogPostSummary {
 
 @Component({
   selector: 'app-home',
-  imports: [CardPriceComponent, HomeReviewsComponent, FormsModule, RouterLink],
+  imports: [ProductBadgeComponent, CardPriceComponent, HomeReviewsComponent, FormsModule, RouterLink],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

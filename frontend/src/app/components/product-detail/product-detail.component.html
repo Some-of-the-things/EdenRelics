@@ -30,8 +30,8 @@
             decoding="async"
             (click)="openLightbox()"
           />
-          @if (isSold()) {
-            <span class="detail__image-sold">Sold</span>
+          @if (availability() === 'sold' || availability() === 'reserved') {
+            <app-product-badge [product]="product" />
           }
           <button
             type="button"
@@ -130,7 +130,7 @@
             </section>
           }
         } @else {
-          @if (product.reservedUntilUtc) {
+          @if (availability() === 'reserved') {
             <p class="detail__reserved" role="status">
               <strong>Reserved.</strong> This piece is being held for another customer. If they don't buy it,
               it's available again from {{ product.reservedUntilUtc | date: 'EEEE d MMMM, HH:mm' }}.
@@ -172,6 +172,7 @@
           @for (piece of relatedPieces(); track piece.id) {
             <li class="detail__related-item">
               <a class="detail__related-link" [routerLink]="['/product', piece.slug || piece.id]">
+                <app-product-badge [product]="piece" />
                 <img
                   class="detail__related-image"
                   [src]="srcAt(piece.imageUrl, 400)"

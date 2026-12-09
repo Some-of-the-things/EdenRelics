@@ -11,15 +11,18 @@ import { FavouritesService } from '../../services/favourites.service';
 import { ProductService } from '../../services/product.service';
 import { LocalPricePipe } from '../../pipes/local-price.pipe';
 import { FocusTrapDirective } from '../../directives/focus-trap.directive';
+import { ProductBadgeComponent } from '../product-badge/product-badge.component';
+import { productAvailability } from '../../utils/product-availability';
 
 @Component({
   selector: 'app-product-list',
-  imports: [RouterLink, CurrencyPipe, TitleCasePipe, FormsModule, NgOptimizedImage, LocalPricePipe, FocusTrapDirective],
+  imports: [ProductBadgeComponent, RouterLink, CurrencyPipe, TitleCasePipe, FormsModule, NgOptimizedImage, LocalPricePipe, FocusTrapDirective],
   templateUrl: './product-list.component.html',
   styleUrl: './product-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductListComponent {
+  readonly availability = productAvailability;
   readonly productStore = inject(ProductStore);
   private readonly cartStore = inject(CartStore);
   private readonly auth = inject(AuthService);

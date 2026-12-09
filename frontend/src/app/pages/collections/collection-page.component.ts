@@ -8,10 +8,11 @@ import { ProductStore } from '../../store/product.store';
 import { Product } from '../../models/product.model';
 import { CollectionProfile, collectionProductSlugs, findCollectionBySlug, orderedCollectionProducts, orderedProductsById } from './collections.data';
 import { TopPicksService } from '../../services/top-picks.service';
+import { ProductBadgeComponent } from '../../components/product-badge/product-badge.component';
 
 @Component({
   selector: 'app-collection-page',
-  imports: [CardPriceComponent, RouterLink],
+  imports: [ProductBadgeComponent, CardPriceComponent, RouterLink],
   templateUrl: './collection-page.component.html',
   styleUrl: './collections.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

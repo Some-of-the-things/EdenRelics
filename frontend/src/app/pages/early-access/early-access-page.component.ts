@@ -10,6 +10,7 @@ import { SeoService } from '../../services/seo.service';
 import { AuthService } from '../../services/auth.service';
 import { CartStore } from '../../store/cart.store';
 import { imageSrcAt } from '../../utils/image-variant-loader';
+import { ProductBadgeComponent } from '../../components/product-badge/product-badge.component';
 
 /**
  * New pieces subscribers can see and buy before they go public. Reached from the link in an
@@ -18,7 +19,7 @@ import { imageSrcAt } from '../../utils/image-variant-loader';
  */
 @Component({
   selector: 'app-early-access-page',
-  imports: [RouterLink, CardPriceComponent, DatePipe, FormsModule],
+  imports: [ProductBadgeComponent, RouterLink, CardPriceComponent, DatePipe, FormsModule],
   templateUrl: './early-access-page.component.html',
   styleUrl: './early-access-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

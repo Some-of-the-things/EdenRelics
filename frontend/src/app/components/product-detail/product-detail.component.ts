@@ -34,6 +34,8 @@ import { ReviewTrustLineComponent } from '../reviews/review-trust-line.component
 import { ReviewCardComponent } from '../reviews/review-card.component';
 import { ShopReview } from '../reviews/reviews.data';
 import { ReviewsService, toShopReview } from '../../services/reviews.service';
+import { ProductBadgeComponent } from '../product-badge/product-badge.component';
+import { productAvailability } from '../../utils/product-availability';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,7 +59,7 @@ function schemaCondition(condition: string): string {
 
 @Component({
   selector: 'app-product-detail',
-  imports: [CardPriceComponent, 
+  imports: [ProductBadgeComponent, CardPriceComponent, 
     RouterLink,
     CurrencyPipe,
     TitleCasePipe,
@@ -131,9 +133,12 @@ export class ProductDetailComponent {
   });
 
   /** A sold one-of-one piece can't be bought again — surface a "Sold" state instead of Add to Cart. */
-  readonly isSold = computed(() => {
+  readonly isSold = computed(() => this.availability() === 'sold');
+
+  /** The piece's state by the site-wide rule (see productAvailability), so this page agrees with every card. */
+  readonly availability = computed(() => {
     const p = this.product();
-    return p ? resolveProductStatus(p) === 'sold' : false;
+    return p ? productAvailability(p) : 'available';
   });
 
   /** The designer hub this piece belongs to, if its name matches one — cross-linked for every product, not just sold ones. */

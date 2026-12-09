@@ -36,6 +36,7 @@
                   class="cathub-product__link"
                 >
                   <div class="cathub-product__image-wrap">
+                    <app-product-badge [product]="product" />
                     @if (product.imageUrl) {
                       <img
                         [src]="product.imageUrl"
