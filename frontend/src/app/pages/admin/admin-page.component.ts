@@ -2408,10 +2408,10 @@ export class AdminPageComponent implements OnInit {
     return !!p.earlyAccessUntilUtc && new Date(p.earlyAccessUntilUtc).getTime() > Date.now();
   }
 
-  /** Ticking the box suggests the default: 48 hours from now. */
+  /** Ticking the box suggests the default: 24 hours from now (matches ProductsController.DefaultEarlyAccess). */
   onEarlyAccessToggle(on: boolean): void {
     if (on && !this.earlyAccessLocal) {
-      this.earlyAccessLocal = this.toLocalInput(new Date(Date.now() + 48 * 3600_000).toISOString());
+      this.earlyAccessLocal = this.toLocalInput(new Date(Date.now() + 24 * 3600_000).toISOString());
     }
   }
 

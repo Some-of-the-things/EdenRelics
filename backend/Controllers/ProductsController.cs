@@ -36,7 +36,7 @@ public class ProductsController : ControllerBase
     private bool? _hasEarlyAccess;
 
     /// <summary>Default early-access window when the admin doesn't pick a release time.</summary>
-    public static readonly TimeSpan DefaultEarlyAccess = TimeSpan.FromHours(48);
+    public static readonly TimeSpan DefaultEarlyAccess = TimeSpan.FromHours(24);
 
     /// <summary>Sanity ceiling on one bulk sale-price request — well above the whole catalogue.</summary>
     private const int MaxBulkSaleProducts = 500;
