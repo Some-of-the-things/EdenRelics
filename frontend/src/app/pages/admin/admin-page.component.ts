@@ -37,7 +37,7 @@ import {
 import { SeoService } from '../../services/seo.service';
 import { AuthService } from '../../services/auth.service';
 import { ProductService } from '../../services/product.service';
-import { OrderAdminService, AdminOrder } from '../../services/order-admin.service';
+import { OrderAdminService, AdminOrder, shippingLines } from '../../services/order-admin.service';
 import { environment } from '../../../environments/environment';
 import { BrandingService, Branding } from '../../services/branding.service';
 import { ContentService } from '../../services/content.service';
@@ -425,6 +425,8 @@ interface PageViewStats {
   styleUrl: './admin-page.component.scss',
 })
 export class AdminPageComponent implements OnInit {
+  /** Postal label lines for an order, used by the orders table. */
+  protected readonly shippingLines = shippingLines;
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

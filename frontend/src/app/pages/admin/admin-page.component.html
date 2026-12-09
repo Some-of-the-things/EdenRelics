@@ -827,6 +827,18 @@
                       <span class="admin__customer-name">{{ order.customerName }}</span>
                     }
                     <span class="admin__customer-email">{{ order.customerEmail }}</span>
+                    @if (shippingLines(order); as lines) {
+                      @if (lines.length) {
+                        <address class="admin__ship-to">
+                          <strong>Ship to</strong>
+                          @for (line of lines; track $index) {
+                            <span>{{ line }}</span>
+                          }
+                        </address>
+                      } @else {
+                        <span class="admin__ship-missing">No shipping address on this order</span>
+                      }
+                    }
                     @if (order.isGift) {
                       <div class="admin__gift">
                         <span class="admin__gift-badge">Gift · no prices in parcel</span>

@@ -274,6 +274,7 @@ public class EmailService : IEmailService
 
         string[] addressLines =
         [
+            order.ShipName ?? "",
             order.ShipAddressLine1 ?? "",
             order.ShipAddressLine2 ?? "",
             order.ShipCity ?? "",

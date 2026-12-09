@@ -1378,6 +1378,10 @@ namespace Eden_Relics_BE.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("ShipName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("ShipPostcode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
