@@ -47,6 +47,23 @@ export function filterOrders(orders: AdminOrder[], filter: OrderFilter): AdminOr
   return orders.filter((o) => o.status === filter);
 }
 
+/** A yyyy-MM-dd date `days` after `from`, in the admin's local time: the hold picker's default. */
+export function holdDateFromNow(days: number, from: Date = new Date()): string {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A hold picked as a date runs to the end of that day (local time), as an ISO instant. Null if the date is invalid. */
+export function holdEndIso(date: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) {
+    return null;
+  }
+  const end = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 0);
+  return Number.isNaN(end.getTime()) ? null : end.toISOString();
+}
+
 /** The lines of an order's postal label (recipient name first), skipping blanks. Empty when there's no address. */
 export function shippingLines(order: Pick<AdminOrder, 'shipName' | 'shippingAddress'>): string[] {
   const a = order.shippingAddress;
@@ -78,9 +95,9 @@ export class OrderAdminService {
     return this.http.put<AdminOrder>(`${this.apiUrl}/admin/${id}/status`, { status });
   }
 
-  /** Keep this order's pieces for its buyer for `days` days: nobody else can buy them meanwhile. */
-  hold(id: string, days: number): Observable<AdminOrder> {
-    return this.http.post<AdminOrder>(`${this.apiUrl}/admin/${id}/hold`, { days });
+  /** Keep this order's pieces for its buyer until `untilUtc` (ISO): nobody else can buy them meanwhile. */
+  hold(id: string, untilUtc: string): Observable<AdminOrder> {
+    return this.http.post<AdminOrder>(`${this.apiUrl}/admin/${id}/hold`, { untilUtc });
   }
 
   releaseHold(id: string): Observable<AdminOrder> {

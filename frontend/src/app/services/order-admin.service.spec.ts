@@ -1,4 +1,4 @@
-import { AdminOrder, filterOrders, shippingLines } from './order-admin.service';
+import { AdminOrder, filterOrders, holdDateFromNow, holdEndIso, shippingLines } from './order-admin.service';
 
 describe('shippingLines', () => {
   it('lists the recipient name then the address, skipping blank lines', () => {
@@ -44,5 +44,24 @@ describe('filterOrders', () => {
 
   it('filters to a single status', () => {
     expect(filterOrders(orders, 'Pending').map((o) => o.id)).toEqual(['1']);
+  });
+});
+
+describe('hold dates', () => {
+  it('defaults to the date a set number of days ahead, across month ends', () => {
+    expect(holdDateFromNow(7, new Date(2026, 11, 9, 14, 0))).toBe('2026-12-16');
+    expect(holdDateFromNow(7, new Date(2026, 11, 28, 9, 0))).toBe('2027-01-04');
+  });
+
+  it('runs a hold to the end of the picked day', () => {
+    const iso = holdEndIso('2026-12-24');
+    expect(iso).not.toBeNull();
+    const end = new Date(iso!);
+    expect([end.getFullYear(), end.getMonth(), end.getDate(), end.getHours(), end.getMinutes()]).toEqual([2026, 11, 24, 23, 59]);
+  });
+
+  it('rejects anything that is not a date', () => {
+    expect(holdEndIso('')).toBeNull();
+    expect(holdEndIso('24/12/2026')).toBeNull();
   });
 });

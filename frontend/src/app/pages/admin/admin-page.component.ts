@@ -37,7 +37,7 @@ import {
 import { SeoService } from '../../services/seo.service';
 import { AuthService } from '../../services/auth.service';
 import { ProductService } from '../../services/product.service';
-import { OrderAdminService, AdminOrder, filterOrders, shippingLines } from '../../services/order-admin.service';
+import { OrderAdminService, AdminOrder, filterOrders, holdDateFromNow, holdEndIso, shippingLines } from '../../services/order-admin.service';
 import { environment } from '../../../environments/environment';
 import { BrandingService, Branding } from '../../services/branding.service';
 import { ContentService } from '../../services/content.service';
@@ -2184,11 +2184,28 @@ export class AdminPageComponent implements OnInit {
     return filterOrders(this.orders(), this.statusFilter());
   }
 
-  /** Keep an unpaid order's pieces for its buyer, so nobody else can buy them meanwhile. */
-  holdForBuyer(order: AdminOrder, days: number): void {
-    this.orderService.hold(order.id, days).subscribe({
+  /** Hold end dates picked per order (yyyy-MM-dd); unset ones default to a week from today. */
+  private readonly holdDates = signal<Record<string, string>>({});
+  readonly holdMinDate = signal(holdDateFromNow(0));
+
+  holdDateFor(orderId: string): string {
+    return this.holdDates()[orderId] ?? holdDateFromNow(7);
+  }
+
+  setHoldDate(orderId: string, date: string): void {
+    this.holdDates.update((dates) => ({ ...dates, [orderId]: date }));
+  }
+
+  /** Keep an unpaid order's pieces for its buyer until the picked date, so nobody else can buy them meanwhile. */
+  holdForBuyer(order: AdminOrder): void {
+    const untilUtc = holdEndIso(this.holdDateFor(order.id));
+    if (!untilUtc) {
+      this.ordersError.set('Pick a date to hold the pieces until.');
+      return;
+    }
+    this.orderService.hold(order.id, untilUtc).subscribe({
       next: (updated) => this.orders.update((orders) => orders.map((o) => (o.id === updated.id ? updated : o))),
-      error: () => this.ordersError.set('Failed to hold the pieces.'),
+      error: (err) => this.ordersError.set(typeof err?.error === 'string' ? err.error : 'Failed to hold the pieces.'),
     });
   }
 

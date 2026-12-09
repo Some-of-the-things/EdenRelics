@@ -1020,6 +1020,13 @@
   margin: 0.4rem 0;
 }
 
+.admin__hold-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+}
+
 .admin__hold-note {
   font-size: 0.75rem;
   color: var(--text-muted);

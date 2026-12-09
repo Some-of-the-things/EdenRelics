@@ -67,16 +67,21 @@ public class OrdersController(IOrderService orders) : ControllerBase
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    /// <summary>Keep this order's pieces for its buyer for 1-30 days: nobody else can buy them meanwhile.</summary>
+    /// <summary>Keep this order's pieces for its buyer until a chosen time: nobody else can buy them meanwhile.</summary>
     [HttpPost("admin/{id:guid}/hold")]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<AdminOrderDto>> Hold(Guid id, HoldOrderRequest request)
     {
-        if (request.Days is < 1 or > 30)
+        DateTime until = request.UntilUtc.ToUniversalTime();
+        if (until <= DateTime.UtcNow)
         {
-            return BadRequest("Hold for between 1 and 30 days.");
+            return BadRequest("Choose a hold end in the future.");
         }
-        AdminOrderDto? updated = await orders.HoldForBuyerAsync(id, request.Days);
+        if (until > DateTime.UtcNow.AddYears(1))
+        {
+            return BadRequest("A hold can last up to a year.");
+        }
+        AdminOrderDto? updated = await orders.HoldForBuyerAsync(id, until);
         return updated is null ? NotFound() : Ok(updated);
     }
 

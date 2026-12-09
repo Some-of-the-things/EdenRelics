@@ -65,7 +65,8 @@ public record AdminOrderDto(
     DateTime? HeldUntilUtc = null
 );
 
-public record HoldOrderRequest(int Days);
+/// <summary>Hold an order's pieces for its buyer until this moment (UTC).</summary>
+public record HoldOrderRequest(DateTime UntilUtc);
 
 public record UpdateOrderStatusDto(
     string Status

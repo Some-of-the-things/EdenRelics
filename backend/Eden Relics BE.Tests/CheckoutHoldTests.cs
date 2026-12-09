@@ -141,10 +141,11 @@ public class CheckoutHoldTests : IClassFixture<ApiFactory>
         Product product = await NewLiveProduct();
         Guid orderId = await PendingOrderFor(product, "original@test.com");
 
-        HttpResponseMessage held = await admin.PostAsJsonAsync($"/api/orders/admin/{orderId}/hold", new { days = 7 });
+        DateTime wanted = DateTime.UtcNow.AddDays(23);
+        HttpResponseMessage held = await admin.PostAsJsonAsync($"/api/orders/admin/{orderId}/hold", new { untilUtc = wanted });
         Assert.Equal(HttpStatusCode.OK, held.StatusCode);
-        DateTime until = JsonDocument.Parse(await held.Content.ReadAsStringAsync()).RootElement.GetProperty("heldUntilUtc").GetDateTime();
-        Assert.InRange(until, DateTime.UtcNow.AddDays(6.9), DateTime.UtcNow.AddDays(7.1));
+        DateTime until = JsonDocument.Parse(await held.Content.ReadAsStringAsync()).RootElement.GetProperty("heldUntilUtc").GetDateTime().ToUniversalTime();
+        Assert.InRange(until, wanted.AddSeconds(-1), wanted.AddSeconds(1));
 
         Assert.Contains("reserved for another customer", await Checkout(product, "someone-else@test.com"));
         Assert.Equal(ReachedStripe, await Checkout(product, "original@test.com"));
@@ -155,15 +156,15 @@ public class CheckoutHoldTests : IClassFixture<ApiFactory>
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(31)]
-    public async Task AdminHold_OutOfRangeDays_IsRefused(int days)
+    [InlineData(-1)]     // in the past
+    [InlineData(400)]    // more than a year
+    public async Task AdminHold_OutOfRangeEnd_IsRefused(int daysFromNow)
     {
         HttpClient admin = _factory.CreateClient();
         await Helpers.RegisterAdmin(admin, _factory, $"hold-admin-{Guid.NewGuid():N}@test.com");
         Guid orderId = await PendingOrderFor(await NewLiveProduct(), "original@test.com");
 
-        HttpResponseMessage response = await admin.PostAsJsonAsync($"/api/orders/admin/{orderId}/hold", new { days });
+        HttpResponseMessage response = await admin.PostAsJsonAsync($"/api/orders/admin/{orderId}/hold", new { untilUtc = DateTime.UtcNow.AddDays(daysFromNow) });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -171,7 +172,7 @@ public class CheckoutHoldTests : IClassFixture<ApiFactory>
     public async Task AdminHold_IsAdminOnly()
     {
         Guid orderId = await PendingOrderFor(await NewLiveProduct(), "original@test.com");
-        HttpResponseMessage response = await _factory.CreateClient().PostAsJsonAsync($"/api/orders/admin/{orderId}/hold", new { days = 7 });
+        HttpResponseMessage response = await _factory.CreateClient().PostAsJsonAsync($"/api/orders/admin/{orderId}/hold", new { untilUtc = DateTime.UtcNow.AddDays(7) });
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 

@@ -723,8 +723,8 @@ public class OrderService(
         return uk.Date == today ? uk.ToString("HH:mm", gb) : uk.ToString("d MMMM 'at' HH:mm", gb);
     }
 
-    /// <summary>Admin: keep every piece in this order for its buyer for <paramref name="days"/> days. Only they can buy them meanwhile.</summary>
-    public async Task<AdminOrderDto?> HoldForBuyerAsync(Guid orderId, int days)
+    /// <summary>Admin: keep every piece in this order for its buyer until <paramref name="untilUtc"/>. Only they can buy them meanwhile.</summary>
+    public async Task<AdminOrderDto?> HoldForBuyerAsync(Guid orderId, DateTime untilUtc)
     {
         Order? order = await orders.Query().Include(o => o.Items).Include(o => o.User).FirstOrDefaultAsync(o => o.Id == orderId);
         string? email = CheckoutHoldService.Normalise(order?.User?.Email ?? order?.GuestEmail);
@@ -732,7 +732,7 @@ public class OrderService(
         {
             return null;
         }
-        DateTime until = DateTime.UtcNow.AddDays(days);
+        DateTime until = DateTime.SpecifyKind(untilUtc.ToUniversalTime(), DateTimeKind.Utc);
         foreach (OrderItem item in order.Items)
         {
             Product? product = await products.GetByIdAsync(item.ProductId);
