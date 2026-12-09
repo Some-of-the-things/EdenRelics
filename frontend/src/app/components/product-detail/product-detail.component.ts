@@ -1,4 +1,4 @@
-import { ShownPricePipe } from '../../pipes/shown-price.pipe';
+import { CardPriceComponent } from '../card-price/card-price.component';
 import {
   Component,
   computed,
@@ -57,7 +57,7 @@ function schemaCondition(condition: string): string {
 
 @Component({
   selector: 'app-product-detail',
-  imports: [ShownPricePipe, 
+  imports: [CardPriceComponent, 
     RouterLink,
     CurrencyPipe,
     TitleCasePipe,

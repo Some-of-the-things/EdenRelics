@@ -1,7 +1,7 @@
-import { ShownPricePipe } from '../../pipes/shown-price.pipe';
+import { CardPriceComponent } from '../../components/card-price/card-price.component';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, PLATFORM_ID, RESPONSE_INIT } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { CurrencyPipe, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SeoService } from '../../services/seo.service';
 import { buildFaqPage } from '../../utils/faq-schema';
@@ -19,7 +19,7 @@ import { DesignerProfile, findDesignerBySlug } from './designers.data';
  */
 @Component({
   selector: 'app-designer-page',
-  imports: [ShownPricePipe, RouterLink, CurrencyPipe],
+  imports: [CardPriceComponent, RouterLink],
   templateUrl: './designer-page.component.html',
   styleUrl: './designers.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

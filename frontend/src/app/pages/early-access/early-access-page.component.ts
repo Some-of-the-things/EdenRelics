@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Product } from '../../models/product.model';
+import { CardPriceComponent } from '../../components/card-price/card-price.component';
 import { ProductService } from '../../services/product.service';
 import { NewsletterService } from '../../services/newsletter.service';
 import { SeoService } from '../../services/seo.service';
@@ -17,7 +18,7 @@ import { imageSrcAt } from '../../utils/image-variant-loader';
  */
 @Component({
   selector: 'app-early-access-page',
-  imports: [RouterLink, CurrencyPipe, DatePipe, FormsModule],
+  imports: [RouterLink, CardPriceComponent, DatePipe, FormsModule],
   templateUrl: './early-access-page.component.html',
   styleUrl: './early-access-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

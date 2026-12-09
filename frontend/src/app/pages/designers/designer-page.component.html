@@ -40,7 +40,7 @@
                   <div class="designer-product__body">
                     <h3 class="designer-product__name">{{ product.name }}</h3>
                     <span class="designer-product__price">
-                      {{ (product | shownPrice) | currency:'GBP' }}
+                      <app-card-price [product]="product" />
                       @if (!product.inStock) {
                         <span class="designer-product__sold">Sold</span>
                       }

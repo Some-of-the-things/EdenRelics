@@ -1,7 +1,7 @@
-import { ShownPricePipe } from '../../pipes/shown-price.pipe';
+import { CardPriceComponent } from '../../components/card-price/card-price.component';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, PLATFORM_ID, RESPONSE_INIT } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { CurrencyPipe, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SeoService } from '../../services/seo.service';
 import { ProductStore } from '../../store/product.store';
@@ -11,7 +11,7 @@ import { TopPicksService } from '../../services/top-picks.service';
 
 @Component({
   selector: 'app-collection-page',
-  imports: [ShownPricePipe, RouterLink, CurrencyPipe],
+  imports: [CardPriceComponent, RouterLink],
   templateUrl: './collection-page.component.html',
   styleUrl: './collections.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

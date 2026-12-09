@@ -28,7 +28,7 @@
               <div class="collection-product__body">
                 <h2 class="collection-product__name">{{ product.name }}</h2>
                 <span class="collection-product__price">
-                  {{ (product | shownPrice) | currency:'GBP' }}
+                  <app-card-price [product]="product" />
                 </span>
               </div>
             </a>

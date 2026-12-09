@@ -1,6 +1,5 @@
-import { ShownPricePipe } from '../../pipes/shown-price.pipe';
+import { CardPriceComponent } from '../../components/card-price/card-price.component';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -30,7 +29,7 @@ interface BlogPostSummary {
 
 @Component({
   selector: 'app-home',
-  imports: [ShownPricePipe, HomeReviewsComponent, FormsModule, RouterLink, CurrencyPipe],
+  imports: [CardPriceComponent, HomeReviewsComponent, FormsModule, RouterLink],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
