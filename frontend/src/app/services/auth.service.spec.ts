@@ -121,4 +121,80 @@ describe('AuthService session restore', () => {
 
     expect(service.getToken()).toBe(token);
   });
+  it('renews a token about to expire on load, not only one already expired', async () => {
+    store(tokenExpiringAt(Date.now() + 10 * 60 * 1000));
+    build();
+    const http = TestBed.inject(HttpTestingController);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    const fresh = tokenExpiringAt(Date.now() + 7 * DAY);
+    http.expectOne(`${environment.apiUrl}/api/auth/refresh`).flush({ token: fresh, user });
+
+    expect(localStorage.getItem('eden_token')).toBe(fresh);
+    http.verify();
+  });
+
+  it('leaves a token with plenty of life alone', async () => {
+    store(tokenExpiringAt(Date.now() + DAY));
+    build();
+    const http = TestBed.inject(HttpTestingController);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectNone(`${environment.apiUrl}/api/auth/refresh`);
+    http.verify();
+  });
+
+  it('renews when a long-open tab comes back into view after its token expired', async () => {
+    // The 2026-12-15 case: valid on load, then the tab sat open past the token's life.
+    store(tokenExpiringAt(Date.now() + DAY));
+    const service = build();
+    const http = TestBed.inject(HttpTestingController);
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectNone(`${environment.apiUrl}/api/auth/refresh`);
+
+    localStorage.setItem('eden_token', tokenExpiringAt(Date.now() - DAY));
+    window.dispatchEvent(new Event('focus'));
+
+    const fresh = tokenExpiringAt(Date.now() + 7 * DAY);
+    http.expectOne(`${environment.apiUrl}/api/auth/refresh`).flush({ token: fresh, user });
+    expect(localStorage.getItem('eden_token')).toBe(fresh);
+    expect(service.isAuthenticated()).toBe(true);
+    http.verify();
+  });
+
+  it('keeps the session through a renewal that fails for a non-auth reason', async () => {
+    store(tokenExpiringAt(Date.now() - DAY));
+    const service = build();
+    const http = TestBed.inject(HttpTestingController);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne(`${environment.apiUrl}/api/auth/refresh`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(service.isAuthenticated()).toBe(true);
+    http.verify();
+  });
+
+  it('gives up on a renewal that never answers, so the next one can start', () => {
+    vi.useFakeTimers();
+    try {
+      store(tokenExpiringAt(Date.now() + DAY));
+      const service = build();
+      const http = TestBed.inject(HttpTestingController);
+      vi.advanceTimersByTime(0);
+
+      let failed = false;
+      service.refreshSession().subscribe({ error: () => (failed = true) });
+      const hung = http.expectOne(`${environment.apiUrl}/api/auth/refresh`);
+      vi.advanceTimersByTime(15_000);
+      expect(failed).toBe(true);
+      expect(hung.cancelled).toBe(true);
+
+      service.refreshSession().subscribe();
+      http.expectOne(`${environment.apiUrl}/api/auth/refresh`).flush({ token: tokenExpiringAt(Date.now() + 7 * DAY), user });
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

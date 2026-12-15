@@ -58,6 +58,7 @@ import { CategoryService } from '../../services/category.service';
 import { AdminProductCategoriesComponent } from './admin-product-categories.component';
 import { AdminDatingComponent } from './admin-dating.component';
 import { AdminCrosslistingComponent } from './admin-crosslisting.component';
+import { apiErrorMessage } from '../../utils/api-error-message';
 
 interface AdminUser {
   id: string;
@@ -1455,7 +1456,7 @@ export class AdminPageComponent implements OnInit {
         this.showOffsiteForm.set(false);
       },
       error: (err) => {
-        this.offsiteError.set(err.error?.message ?? 'Failed to save sale.');
+        this.offsiteError.set(apiErrorMessage(err, 'Failed to save sale.'));
       },
     });
   }
@@ -1549,7 +1550,7 @@ export class AdminPageComponent implements OnInit {
         this.showBlogForm.set(false);
         this.loadBlogPosts();
       },
-      error: (err) => this.blogError.set(err.error?.message ?? 'Failed to save post.'),
+      error: (err) => this.blogError.set(apiErrorMessage(err, 'Failed to save post.')),
     });
   }
 
@@ -1673,7 +1674,7 @@ export class AdminPageComponent implements OnInit {
             this.loadMarketplace();
           },
           error: (err) =>
-            this.marketplaceError.set(err.error?.message ?? 'Failed to list on Etsy.'),
+            this.marketplaceError.set(apiErrorMessage(err, 'Failed to list on Etsy.')),
         });
     } else {
       // For Depop/Vinted, mark as listed manually and show copy text
@@ -1711,7 +1712,7 @@ export class AdminPageComponent implements OnInit {
           this.marketplaceSuccess.set(r.message);
           this.loadMarketplace();
         },
-        error: (err) => this.marketplaceError.set(err.error?.message ?? 'Failed to mark as sold.'),
+        error: (err) => this.marketplaceError.set(apiErrorMessage(err, 'Failed to mark as sold.')),
       });
   }
 
@@ -1740,7 +1741,7 @@ export class AdminPageComponent implements OnInit {
           window.location.href = r.url;
         },
         error: (err) =>
-          this.marketplaceError.set(err.error?.message ?? 'Failed to start Etsy connection.'),
+          this.marketplaceError.set(apiErrorMessage(err, 'Failed to start Etsy connection.')),
       });
   }
 
@@ -1766,7 +1767,7 @@ export class AdminPageComponent implements OnInit {
           this.etsyStatus.set({ apiKeyConfigured: true, connected: true, shopId: r.shopId });
         },
         error: (err) =>
-          this.marketplaceError.set(err.error?.message ?? 'Failed to complete Etsy connection.'),
+          this.marketplaceError.set(apiErrorMessage(err, 'Failed to complete Etsy connection.')),
       });
   }
 
@@ -1776,7 +1777,7 @@ export class AdminPageComponent implements OnInit {
         this.marketplaceSuccess.set('Etsy disconnected.');
         this.etsyStatus.set({ apiKeyConfigured: true, connected: false, shopId: null });
       },
-      error: (err) => this.marketplaceError.set(err.error?.message ?? 'Failed to disconnect Etsy.'),
+      error: (err) => this.marketplaceError.set(apiErrorMessage(err, 'Failed to disconnect Etsy.')),
     });
   }
 
@@ -1893,7 +1894,7 @@ export class AdminPageComponent implements OnInit {
         },
         error: (err) => {
           this.contentSaving.set(false);
-          this.contentError.set(err.error?.message ?? 'Failed to save content.');
+          this.contentError.set(apiErrorMessage(err, 'Failed to save content.'));
         },
       });
   }
@@ -1926,7 +1927,7 @@ export class AdminPageComponent implements OnInit {
       },
       error: (err) => {
         this.brandingSaving.set(false);
-        this.brandingError.set(err.error?.message ?? 'Failed to save branding.');
+        this.brandingError.set(apiErrorMessage(err, 'Failed to save branding.'));
       },
     });
   }
@@ -2159,7 +2160,7 @@ export class AdminPageComponent implements OnInit {
           this.seoLoading.set(false);
         },
         error: (err) => {
-          this.seoError.set(err.error?.message ?? 'Failed to analyse. Check the URL.');
+          this.seoError.set(apiErrorMessage(err, 'Failed to analyse. Check the URL.'));
           this.seoLoading.set(false);
         },
       });
@@ -2795,7 +2796,7 @@ export class AdminPageComponent implements OnInit {
           this.showFinanceForm.set(false);
           this.loadFinance();
         },
-        error: (err) => this.financeError.set(err.error?.message ?? 'Failed to save.'),
+        error: (err) => this.financeError.set(apiErrorMessage(err, 'Failed to save.')),
       });
     } else {
       this.http.post<FinanceTransaction>(`${environment.apiUrl}/api/finance`, body).subscribe({
@@ -2818,7 +2819,7 @@ export class AdminPageComponent implements OnInit {
             this.loadFinance();
           }
         },
-        error: (err) => this.financeError.set(err.error?.message ?? 'Failed to create.'),
+        error: (err) => this.financeError.set(apiErrorMessage(err, 'Failed to create.')),
       });
     }
   }

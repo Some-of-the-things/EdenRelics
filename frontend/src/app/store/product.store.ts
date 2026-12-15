@@ -13,6 +13,7 @@ import { catchError, EMPTY, pipe, switchMap, tap } from 'rxjs';
 import { Product, PRODUCT_SIZES } from '../models/product.model';
 import { ProductService } from '../services/product.service';
 import { resolveProductStatus } from '../utils/product-status';
+import { apiErrorMessage } from '../utils/api-error-message';
 
 /**
  * Sort by when the piece went live, newest first, so a piece that sat as stock
@@ -191,7 +192,7 @@ export const ProductStore = signalStore(
         error: (err) => {
           const msg = err.status === 403
             ? 'You do not have permission to add products.'
-            : err.error?.message ?? 'Failed to add product.';
+            : apiErrorMessage(err, 'Failed to add product.');
           patchState(store, { error: msg });
         },
       });
@@ -207,7 +208,7 @@ export const ProductStore = signalStore(
         error: (err) => {
           const msg = err.status === 403
             ? 'You do not have permission to edit products.'
-            : err.error?.message ?? 'Failed to update product.';
+            : apiErrorMessage(err, 'Failed to update product.');
           patchState(store, { error: msg });
         },
       });
@@ -236,7 +237,7 @@ export const ProductStore = signalStore(
         error: (err) => {
           const msg = err.status === 403
             ? 'You do not have permission to delete products.'
-            : err.error?.message ?? 'Failed to delete product.';
+            : apiErrorMessage(err, 'Failed to delete product.');
           patchState(store, { error: msg });
         },
       });
