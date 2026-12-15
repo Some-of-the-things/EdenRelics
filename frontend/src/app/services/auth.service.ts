@@ -1,7 +1,7 @@
-import { Injectable, inject, signal, computed, PLATFORM_ID } from '@angular/core';
+import { Injectable, inject, signal, computed, DestroyRef, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Observable, finalize, shareReplay, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface UserDto {
@@ -65,6 +65,18 @@ export type LoginResponse = AuthResponse | MfaRequiredResponse;
  */
 const REFRESH_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** Renew this long before the token expires, so an open tab never sends a dead one. */
+const RENEW_AHEAD_MS = 60 * 60 * 1000;
+
+/** How often an open tab checks whether its token is due for renewal. */
+const SESSION_CHECK_MS = 5 * 60 * 1000;
+
+/**
+ * A renewal with no answer by now counts as failed. Without a limit, one renewal that never
+ * answered left every later 401 with nothing to wait on and nothing to retry.
+ */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 /**
  * Reads `exp` (seconds since epoch) out of a JWT payload, as milliseconds. Null when the token is
  * absent or unreadable — treated the same as gone, since an unparseable token cannot be renewed.
@@ -94,9 +106,13 @@ export class AuthService {
   readonly isAdmin = computed(() => this.currentUser()?.role === 'Admin');
   readonly isSeller = computed(() => this.currentUser()?.role === 'Seller');
 
+  /** The renewal under way, shared by everyone who needs a fresh token at the same moment. */
+  private refreshInFlight: Observable<AuthResponse> | null = null;
+
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
       this.restoreSession();
+      this.watchSession();
     }
   }
 
@@ -126,26 +142,75 @@ export class AuthService {
 
     this.currentUser.set(JSON.parse(stored));
 
-    if (Date.now() > expiry) {
-      // Still renewable. Do it now rather than waiting for a request to fail — deferred out of
-      // the constructor because the interceptor injects this service, and calling HttpClient
-      // mid-construction is a dependency cycle.
-      setTimeout(() => this.renewExpiredSession());
-    }
+    // Renew now if it has expired or is about to, rather than waiting for a request to fail.
+    // Deferred out of the constructor because the interceptor injects this service, and calling
+    // HttpClient mid-construction is a dependency cycle.
+    setTimeout(() => this.renewIfDue());
   }
 
-  /** Trades an expired-but-renewable token for a fresh one; signs out if the server refuses. */
-  private renewExpiredSession(): void {
-    const token = localStorage.getItem('eden_token');
-    if (!token) {
+  /**
+   * Keeps a long-open tab's token fresh. Checking only on page load let an admin tab left open
+   * past the 7-day token life carry on looking signed in (2026-12-15): public reads still worked,
+   * minus the admin-only fields, while every save was refused.
+   */
+  private watchSession(): void {
+    const check = () => this.renewIfDue();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        check();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', check);
+    const timer = setInterval(check, SESSION_CHECK_MS);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', check);
+      clearInterval(timer);
+    });
+  }
+
+  /** Renews the token if it has expired or is within an hour of expiring. */
+  renewIfDue(): void {
+    if (!this.currentUser()) {
       return;
     }
-    this.http.post<AuthResponse>(`${this.apiUrl}/refresh`, {}, {
-      headers: { Authorization: `Bearer ${token}` },
-    }).subscribe({
-      next: (res) => this.setSession(res),
-      error: () => this.logout(),
+    const expiry = tokenExpiry(localStorage.getItem('eden_token'));
+    if (expiry === null || Date.now() < expiry - RENEW_AHEAD_MS) {
+      return;
+    }
+    this.refreshSession().subscribe({
+      // A refusal means the session is over. A network blip or timeout does not: keep the
+      // session and try again on the next check.
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse && err.status === 401) {
+          this.logout();
+        }
+      },
     });
+  }
+
+  /**
+   * Trades the stored token for a fresh one. Callers that ask while a renewal is under way share
+   * it, so two requests refused together cause one renewal, not two racing ones.
+   */
+  refreshSession(): Observable<AuthResponse> {
+    if (this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+    const token = isPlatformBrowser(this.platformId) ? localStorage.getItem('eden_token') : null;
+    if (!token) {
+      return throwError(() => new HttpErrorResponse({ status: 401, statusText: 'No session' }));
+    }
+    this.refreshInFlight = this.http.post<AuthResponse>(`${this.apiUrl}/refresh`, {}, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).pipe(
+      timeout(REFRESH_TIMEOUT_MS),
+      tap((res) => this.setSession(res)),
+      finalize(() => { this.refreshInFlight = null; }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.refreshInFlight;
   }
 
   register(email: string, password: string, firstName: string, lastName: string): Observable<AuthResponse> {
