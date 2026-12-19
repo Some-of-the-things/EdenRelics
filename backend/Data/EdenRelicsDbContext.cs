@@ -57,6 +57,7 @@ public class EdenRelicsDbContext : DbContext
     public DbSet<CategoryHub> CategoryHubs => Set<CategoryHub>();
     public DbSet<SubCategory> SubCategories => Set<SubCategory>();
     public DbSet<SubCategoryProduct> SubCategoryProducts => Set<SubCategoryProduct>();
+    public DbSet<FeedImage> FeedImages => Set<FeedImage>();
     public DbSet<CategoryRedirect> CategoryRedirects => Set<CategoryRedirect>();
     public DbSet<Newsletter> Newsletters => Set<Newsletter>();
     public DbSet<NewsletterDelivery> NewsletterDeliveries => Set<NewsletterDelivery>();
@@ -504,6 +505,13 @@ public class EdenRelicsDbContext : DbContext
             entity.HasIndex(s => new { s.HubKey, s.Slug }).IsUnique().HasFilter("\"IsDeleted\" = false");
             ConfigureJsonListProperty(entity.Property(s => s.IncludeKeywords));
             ConfigureJsonListProperty(entity.Property(s => s.ExcludeKeywords));
+        });
+
+        modelBuilder.Entity<FeedImage>(entity =>
+        {
+            entity.Property(f => f.SourceUrl).HasMaxLength(1000);
+            entity.Property(f => f.JpegUrl).HasMaxLength(1000);
+            entity.HasIndex(f => f.SourceUrl).IsUnique();
         });
 
         modelBuilder.Entity<SubCategoryProduct>(entity =>

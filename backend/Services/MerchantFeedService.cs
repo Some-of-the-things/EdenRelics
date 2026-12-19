@@ -14,7 +14,11 @@ namespace Eden_Relics_BE.Services;
 /// drops out of the feed on the next fetch rather than being flagged as an
 /// availability mismatch.
 /// </summary>
-public partial class MerchantFeedService(IRepository<Product> products) : IMerchantFeedService
+public partial class MerchantFeedService(
+    IRepository<Product> products,
+    IRepository<SubCategory> subCategories,
+    IRepository<SubCategoryProduct> categoryOverrides,
+    IFeedImageService feedImages) : IMerchantFeedService
 {
     private const string BaseUrl = "https://edenrelics.co.uk";
 
@@ -70,9 +74,12 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
         xml.AppendLine($"    <link>{BaseUrl}</link>");
         xml.AppendLine("    <description>Curated one-of-one vintage dresses.</description>");
 
+        IReadOnlyDictionary<string, string> jpegs = await feedImages.JpegCopiesAsync();
+        Dictionary<Guid, string> brands = await BrandsAsync(liveProducts);
+
         foreach (Product product in liveProducts)
         {
-            AppendItem(xml, product);
+            AppendItem(xml, product, brands.GetValueOrDefault(product.Id), jpegs);
         }
 
         xml.AppendLine("  </channel>");
@@ -80,8 +87,54 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
         return xml.ToString();
     }
 
-    private static void AppendItem(StringBuilder xml, Product product)
+    /// <summary>
+    /// Each piece's maker, from the Designers pages it belongs to: the pages' name keywords, with
+    /// the admin's hand-made exceptions applied. Pieces by makers without a page get no brand.
+    /// </summary>
+    private async Task<Dictionary<Guid, string>> BrandsAsync(List<Product> pieces)
     {
+        List<SubCategory> designers = await subCategories.Query()
+            .Where(s => s.HubKey == "designers")
+            .OrderBy(s => s.DisplayOrder).ThenBy(s => s.Name)
+            .ToListAsync();
+        if (designers.Count == 0)
+        {
+            return [];
+        }
+        HashSet<Guid> designerIds = designers.Select(d => d.Id).ToHashSet();
+        List<SubCategoryProduct> overrides = await categoryOverrides.Query()
+            .Where(o => designerIds.Contains(o.SubCategoryId))
+            .ToListAsync();
+
+        Dictionary<Guid, string> brands = [];
+        foreach (Product piece in pieces)
+        {
+            foreach (SubCategory designer in designers)
+            {
+                SubCategoryProduct? exception = overrides.FirstOrDefault(o => o.SubCategoryId == designer.Id && o.ProductId == piece.Id);
+                bool member = exception?.Included
+                    ?? CategoryService.KeywordMatches(piece.Name, designer.IncludeKeywords, designer.ExcludeKeywords);
+                if (member)
+                {
+                    brands[piece.Id] = BrandName(designer.Name);
+                    break;
+                }
+            }
+        }
+        return brands;
+    }
+
+    /// <summary>"St Michael (Marks & Spencer)" → "St Michael": the label as written in the garment.</summary>
+    public static string BrandName(string designerPageName)
+    {
+        int bracket = designerPageName.IndexOf(" (", StringComparison.Ordinal);
+        return (bracket > 0 ? designerPageName[..bracket] : designerPageName).Trim();
+    }
+
+    private static void AppendItem(StringBuilder xml, Product product, string? brand, IReadOnlyDictionary<string, string> jpegs)
+    {
+        Garment garment = GarmentOf(product.Name);
+        string era = EraOf(product.Era, product.Category);
         string pathSegment = string.IsNullOrEmpty(product.Slug)
             ? product.Id.ToString()
             : Escape(product.Slug);
@@ -93,12 +146,12 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
         xml.AppendLine($"      <g:title>{Escape(product.Name)}</g:title>");
         xml.AppendLine($"      <g:description><![CDATA[{PlainText(product.Description)}]]></g:description>");
         xml.AppendLine($"      <g:link>{BaseUrl}/product/{pathSegment}</g:link>");
-        xml.AppendLine($"      <g:image_link>{Escape(product.ImageUrl)}</g:image_link>");
+        xml.AppendLine($"      <g:image_link>{Escape(FeedImageUrl(product.ImageUrl, jpegs))}</g:image_link>");
 
         // Google accepts up to 10 additional images.
         foreach (string extra in product.AdditionalImageUrls.Where(u => !string.IsNullOrWhiteSpace(u)).Take(10))
         {
-            xml.AppendLine($"      <g:additional_image_link>{Escape(extra)}</g:additional_image_link>");
+            xml.AppendLine($"      <g:additional_image_link>{Escape(FeedImageUrl(extra, jpegs))}</g:additional_image_link>");
         }
 
         xml.AppendLine("      <g:availability>in_stock</g:availability>");
@@ -112,10 +165,26 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
         // barcode. Declaring identifier_exists=no makes brand/GTIN optional.
         xml.AppendLine("      <g:condition>used</g:condition>");
         xml.AppendLine("      <g:identifier_exists>no</g:identifier_exists>");
-        xml.AppendLine("      <g:google_product_category>Apparel &amp; Accessories &gt; Clothing &gt; Dresses</g:google_product_category>");
-        xml.AppendLine($"      <g:product_type>{Escape(product.Era)}</g:product_type>");
+        if (brand is not null)
+        {
+            xml.AppendLine($"      <g:brand>{Escape(brand)}</g:brand>");
+        }
+        xml.AppendLine($"      <g:google_product_category>{Escape(garment.GoogleCategory)}</g:google_product_category>");
+        xml.AppendLine($"      <g:product_type>{Escape($"{garment.Name} > {era}")}</g:product_type>");
 
-        // Apparel attributes Google expects for GB Shopping.
+        // For grouping ads and bids: by era, maker, price band and garment.
+        xml.AppendLine($"      <g:custom_label_0>{Escape(era)}</g:custom_label_0>");
+        xml.AppendLine($"      <g:custom_label_1>{Escape(brand ?? "Other makers")}</g:custom_label_1>");
+        xml.AppendLine($"      <g:custom_label_2>{PriceBand(onSale ? product.SalePrice!.Value : product.Price)}</g:custom_label_2>");
+        xml.AppendLine($"      <g:custom_label_3>{Escape(garment.Name)}</g:custom_label_3>");
+
+        // Apparel attributes Google expects for GB Shopping. Not for artwork.
+        if (!garment.IsApparel)
+        {
+            AppendShipping(xml);
+            xml.AppendLine("    </item>");
+            return;
+        }
         xml.AppendLine("      <g:gender>female</g:gender>");
         xml.AppendLine("      <g:age_group>adult</g:age_group>");
         if (!string.IsNullOrWhiteSpace(product.Size))
@@ -133,6 +202,12 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
             xml.AppendLine($"      <g:material>{Escape(product.Material)}</g:material>");
         }
 
+        AppendShipping(xml);
+        xml.AppendLine("    </item>");
+    }
+
+    private static void AppendShipping(StringBuilder xml)
+    {
         foreach ((string country, decimal price) in ShippingRates)
         {
             xml.AppendLine("      <g:shipping>");
@@ -140,8 +215,86 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
             xml.AppendLine($"        <g:price>{Money(price)}</g:price>");
             xml.AppendLine("      </g:shipping>");
         }
-        xml.AppendLine("    </item>");
     }
+
+    /// <summary>The JPEG copy when one has been made, the original otherwise.</summary>
+    private static string FeedImageUrl(string url, IReadOnlyDictionary<string, string> jpegs) =>
+        jpegs.TryGetValue(url, out string? jpeg) ? jpeg : url;
+
+    /// <summary>What kind of piece this is, and where it sits in Google's product taxonomy (also used by Pinterest).</summary>
+    public record Garment(string Name, string GoogleCategory, bool IsApparel = true);
+
+    private const string Clothing = "Apparel & Accessories > Clothing";
+
+    // Checked in order, first match wins. "Dress" comes first so a shirt dress or a sweater
+    // dress is a dress; "set"/"suit" before skirt and jacket so a two-piece isn't half of itself.
+    private static readonly (string[] Words, Garment Garment)[] GarmentRules =
+    [
+        (["dress", "gown", "pinafore"], new Garment("Dresses", $"{Clothing} > Dresses")),
+        (["suit", "skirt set", "two-piece", "two piece", "co-ord"],
+            new Garment("Suits & sets", $"{Clothing} > Suits")),
+        (["skirt"], new Garment("Skirts", $"{Clothing} > Skirts")),
+        (["cardigan", "jumper", "sweater", "pullover", "knit"], new Garment("Knitwear", $"{Clothing} > Shirts & Tops")),
+        (["coat", "jacket", "blazer", "cape", "gilet", "waistcoat"], new Garment("Outerwear", $"{Clothing} > Outerwear")),
+        (["blouse", "shirt", "top", "tunic"], new Garment("Tops", $"{Clothing} > Shirts & Tops")),
+        (["trousers", "jeans", "culottes", "shorts"], new Garment("Trousers", $"{Clothing} > Pants")),
+        (["jumpsuit", "playsuit", "dungarees"], new Garment("Jumpsuits", $"{Clothing} > One-Pieces")),
+        (["painting", "artwork", "art print"], new Garment("Art", "Home & Garden > Decor > Artwork", IsApparel: false)),
+    ];
+
+    private static readonly Garment OtherClothing = new("Clothing", Clothing);
+
+    /// <summary>Works out the garment from words in the piece's name.</summary>
+    public static Garment GarmentOf(string name)
+    {
+        string lower = name.ToLowerInvariant();
+        foreach ((string[] words, Garment garment) in GarmentRules)
+        {
+            if (words.Any(w => WordPattern(w).IsMatch(lower)))
+            {
+                return garment;
+            }
+        }
+        return OtherClothing;
+    }
+
+    // Whole words with plural endings, so "top" doesn't match "stop" but "dresses" and
+    // "skirts" count; "knitted" counts as knitwear.
+    private static Regex WordPattern(string word) =>
+        new($@"(?<![a-z]){Regex.Escape(word)}(?:s|es|ted|wear)?(?![a-z])", RegexOptions.CultureInvariant);
+
+    /// <summary>"80s", "1980", "late 1980s" → "1980s"; falls back to the shop category ("80s") when Era is blank.</summary>
+    public static string EraOf(string? era, string? category)
+    {
+        foreach (string? text in new[] { era, category })
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
+            Match full = FullDecadePattern().Match(text);
+            if (full.Success)
+            {
+                return full.Groups[1].Value + "0s";
+            }
+            Match shortDecade = ShortDecadePattern().Match(text);
+            if (shortDecade.Success)
+            {
+                // "60s" to "90s" are the 1900s; "00s" and "10s" are the 2000s.
+                string digit = shortDecade.Groups[1].Value;
+                return (digit is "0" or "1" ? "20" : "19") + digit + "0s";
+            }
+        }
+        return "Vintage";
+    }
+
+    /// <summary>Price bands for bidding: cheap pieces can't carry the same cost per click as dear ones.</summary>
+    public static string PriceBand(decimal price) => price switch
+    {
+        < 25m => "Under 25",
+        < 50m => "25 to 49",
+        _ => "50 and over",
+    };
 
     /// <summary>Picks the first recognisable colour word from the product name, or null.</summary>
     private static string? DetectColour(string name)
@@ -173,6 +326,12 @@ public partial class MerchantFeedService(IRepository<Product> products) : IMerch
 
     private static string Escape(string value) =>
         value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    [GeneratedRegex(@"(19\d|20\d)\d")]
+    private static partial Regex FullDecadePattern();
+
+    [GeneratedRegex(@"(?<!\d)(\d)0'?s")]
+    private static partial Regex ShortDecadePattern();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagPattern();
