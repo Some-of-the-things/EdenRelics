@@ -508,6 +508,11 @@ public class ProductsController : ControllerBase
         {
             await _salesLedger.RecordSaleAsync(product, platform: null);
         }
+        else if (previousStatus == ProductStatus.Sold && product.Status != ProductStatus.Sold)
+        {
+            // Relisted, back to stock or written off: it didn't sell after all, so the income goes.
+            await _salesLedger.RemoveSaleAsync(product);
+        }
         else if (product.Price != previousPrice || product.SalePrice != previousSalePrice)
         {
             // The price changed on a piece whose sale is already in the ledger. Forgetting the

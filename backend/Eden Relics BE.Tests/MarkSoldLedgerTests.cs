@@ -281,4 +281,52 @@ public class MarkSoldLedgerTests : IClassFixture<ApiFactory>
 
         Assert.Equal(before!.TotalIncome + 70.00m, after!.TotalIncome);
     }
+
+    [Theory]
+    [InlineData("live")]
+    [InlineData("stock")]
+    [InlineData("write-off")]
+    public async Task MovingAPieceOffSold_TakesTheIncomeBackOut(string newStatus)
+    {
+        // Found 2026-12-19: a dress relisted after an abandoned checkout and another later
+        // written off both stayed in Finance as sales.
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, $"unsell-{newStatus}@test.com");
+
+        Guid id = await CreateProduct(client, $"Unsold {newStatus} dress", 48.00m);
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold" })).EnsureSuccessStatusCode();
+        Assert.Single(await RowsFor(client, id), t => t.Category == "Sales");
+
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = newStatus })).EnsureSuccessStatusCode();
+
+        Assert.DoesNotContain(await RowsFor(client, id), t => t.Category == "Sales");
+    }
+
+    [Fact]
+    public async Task SellingAgainAfterRelisting_RecordsOneSale()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, "unsell-resell@test.com");
+
+        Guid id = await CreateProduct(client, "Resold dress", 40.00m);
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold" })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "live" })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold" })).EnsureSuccessStatusCode();
+
+        TransactionResponse sale = Assert.Single(await RowsFor(client, id), t => t.Category == "Sales");
+        Assert.Equal(40.00m, sale.Amount);
+    }
+
+    [Fact]
+    public async Task SavingASoldPieceAgain_KeepsTheSale()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, "unsell-resave@test.com");
+
+        Guid id = await CreateProduct(client, "Resaved dress", 35.00m);
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold" })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold", costPrice = 10.00m })).EnsureSuccessStatusCode();
+
+        Assert.Single(await RowsFor(client, id), t => t.Category == "Sales");
+    }
 }

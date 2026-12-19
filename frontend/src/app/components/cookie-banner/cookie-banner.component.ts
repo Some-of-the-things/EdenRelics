@@ -1,6 +1,7 @@
 import { Component, inject, signal, PLATFORM_ID, ChangeDetectionStrategy } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { AnalyticsService, COOKIE_CONSENT_KEY } from '../../services/analytics.service';
 
 @Component({
   selector: 'app-cookie-banner',
@@ -11,11 +12,12 @@ import { RouterLink } from '@angular/router';
 })
 export class CookieBannerComponent {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly analytics = inject(AnalyticsService);
   readonly visible = signal(false);
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
-      const consent = localStorage.getItem('eden_cookie_consent');
+      const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
       if (!consent) {
         this.visible.set(true);
       }
@@ -32,7 +34,11 @@ export class CookieBannerComponent {
 
   private savePreference(level: string): void {
     if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem('eden_cookie_consent', level);
+      localStorage.setItem(COOKIE_CONSENT_KEY, level);
+    }
+    // Analytics waits for consent, so start it now rather than on the next visit.
+    if (level === 'all') {
+      this.analytics.loadTrackers();
     }
     this.visible.set(false);
   }
