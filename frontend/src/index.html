@@ -25,42 +25,8 @@
   <link rel="preload" href="/fonts/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://api.edenrelics.co.uk" crossorigin>
 
-  <!-- Google Analytics 4 (deferred). Production host only — keeps E2E,
-       local dev, and any preview host out of the prod GA4 property.
-       Also gates headless browsers (Playwright/Puppeteer/Cypress) which
-       run against the prod hostname in CI and were polluting GA4. -->
-  <script>
-    window.addEventListener('load', function() {
-      if (location.hostname !== 'edenrelics.co.uk') return;
-      if (/HeadlessChrome|Playwright|Puppeteer|Cypress/i.test(navigator.userAgent)) return;
-      let gaId = 'G-6XVT8D7PBL';
-      if (gaId.indexOf('XXXX') !== -1) return;
-      let s = document.createElement('script');
-      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + gaId;
-      s.async = true;
-      document.head.appendChild(s);
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      window.gtag = gtag;
-      gtag('js', new Date());
-      gtag('config', gaId);
-    });
-  </script>
-
-  <!-- Microsoft Clarity (deferred). Production host only — same reason. -->
-  <script>
-    window.addEventListener('load', function() {
-      if (location.hostname !== 'edenrelics.co.uk') return;
-      if (/HeadlessChrome|Playwright|Puppeteer|Cypress/i.test(navigator.userAgent)) return;
-      var clarityId = "vzdovv3qx8";
-      if (clarityId.indexOf("XXXX") !== -1) return;
-      (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window,document,"clarity","script",clarityId);
-    });
-  </script>
+  <!-- Google Analytics and Microsoft Clarity load from AnalyticsService.loadTrackers(),
+       only after the visitor accepts cookies. -->
 </head>
 <body>
   <app-root></app-root>
