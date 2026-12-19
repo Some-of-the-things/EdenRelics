@@ -13,7 +13,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy':
     "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.clarity.ms https://accounts.google.com; " +
+    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.clarity.ms https://s.pinimg.com https://accounts.google.com; " +
     "style-src 'self' 'unsafe-inline' https://accounts.google.com; " +
     "img-src 'self' data: https: blob:; " +
     // Listing videos are served from the upload host (images.edenrelics.co.uk in production, the
@@ -26,7 +26,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
     // sent, so it surfaces as "Failed to fetch" with no network entry and no server-side trace. That
     // is why prod held zero garments while the API, its auth and its CORS were all working —
     // everything had been verified with curl, and curl has no CSP.
-    "connect-src 'self' https://api.edenrelics.co.uk https://api-staging.edenrelics.co.uk https://eden-relics-tool.fly.dev https://www.google-analytics.com https://region1.google-analytics.com https://*.clarity.ms https://accounts.google.com; " +
+    "connect-src 'self' https://api.edenrelics.co.uk https://api-staging.edenrelics.co.uk https://eden-relics-tool.fly.dev https://www.google-analytics.com https://region1.google-analytics.com https://*.clarity.ms https://ct.pinterest.com https://accounts.google.com; " +
     "font-src 'self'; " +
     "worker-src 'self' blob:; " +
     "frame-src https://accounts.google.com; " +

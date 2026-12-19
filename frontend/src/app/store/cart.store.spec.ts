@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CartStore } from './cart.store';
 import { Product } from '../models/product.model';
+import { AnalyticsService } from '../services/analytics.service';
 
 describe('CartStore', () => {
   let store: InstanceType<typeof CartStore>;
@@ -96,5 +97,14 @@ describe('CartStore', () => {
     store.addToCart(saleProduct); // 60
     store.addToCart(regularProduct); // 200
     expect(store.totalPrice()).toBe(260);
+  });
+
+  it('reports a new basket item to analytics once, at the price it is selling for', () => {
+    const addToCart = vi.spyOn(TestBed.inject(AnalyticsService), 'addToCart');
+    store.addToCart({ ...mockProduct, salePrice: 80 });
+    store.addToCart({ ...mockProduct, salePrice: 80 });
+
+    expect(addToCart).toHaveBeenCalledTimes(1);
+    expect(addToCart).toHaveBeenCalledWith('1', 'Test Dress', 80);
   });
 });
