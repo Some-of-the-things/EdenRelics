@@ -22,6 +22,13 @@ public interface ISalesLedgerService
     /// </summary>
     /// <returns>True if an existing transaction was changed.</returns>
     Task<bool> SyncSaleAmountAsync(Product product);
+
+    /// <summary>
+    /// Takes a product's sale back out of the ledger, for when it is moved off Sold (relisted,
+    /// returned to stock or written off). The row is soft-deleted, so it can be recovered.
+    /// </summary>
+    /// <returns>True if a sale row was removed.</returns>
+    Task<bool> RemoveSaleAsync(Product product);
 }
 
 /// <summary>
@@ -115,6 +122,31 @@ public class SalesLedgerService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to sync sale amount for product {ProductId}", product.Id);
+            return false;
+        }
+    }
+
+    public async Task<bool> RemoveSaleAsync(Product product)
+    {
+        try
+        {
+            // Marking a piece sold writes its income, but moving it back off Sold left the row in
+            // place: a dress relisted after an abandoned checkout and another later written off
+            // both stayed in Finance as sales (found 2026-12-19, GBP 63 of income that never came).
+            string productRef = product.Id.ToString();
+            List<Transaction> sales = await transactions.Query()
+                .Where(t => t.Reference == productRef && t.Category == TransactionCategories.Sales)
+                .ToListAsync();
+            foreach (Transaction sale in sales)
+            {
+                await transactions.DeleteAsync(sale.Id);
+            }
+            return sales.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            // Correcting the ledger must never block the status change itself.
+            logger.LogWarning(ex, "Failed to remove sale transaction for product {ProductId}", product.Id);
             return false;
         }
     }
