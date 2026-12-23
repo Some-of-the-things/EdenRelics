@@ -111,11 +111,12 @@ export class CategoryHubComponent {
         return;
       }
       const key = `${h.id}:${h.slug}:${h.metaTitle}:${h.metaDescription}`;
-      if (this.seoApplied() === key) {
-        return;
+      if (this.seoApplied() !== key) {
+        this.seoApplied.set(key);
+        this.applyMeta(h);
       }
-      this.seoApplied.set(key);
-      this.applySeo(h);
+      // Separate from the tags above: the pieces can load after the page does.
+      this.applyJsonLd(h, this.products());
     });
   }
 
@@ -140,13 +141,18 @@ export class CategoryHubComponent {
     this.seo.updateTags({ title: 'Page not found', noIndex: true });
   }
 
-  private applySeo(hub: SubCategory): void {
+  private applyMeta(hub: SubCategory): void {
+    this.seo.updateTags({
+      title: hub.metaTitle || `Vintage ${hub.name}`,
+      description: hub.metaDescription || hub.intro,
+      url: subCategoryPath(hub),
+    });
+  }
+
+  private applyJsonLd(hub: SubCategory, products: readonly Product[]): void {
     const path = subCategoryPath(hub);
     const title = hub.metaTitle || `Vintage ${hub.name}`;
     const description = hub.metaDescription || hub.intro;
-    this.seo.updateTags({ title, description, url: path });
-
-    const products = this.categories.productsIn(hub, this.productStore.liveProducts());
     const pageUrl = `https://edenrelics.co.uk${path}`;
     this.seo.setJsonLd({
       '@context': 'https://schema.org',

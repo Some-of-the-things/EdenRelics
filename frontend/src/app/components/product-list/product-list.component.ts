@@ -52,6 +52,26 @@ export class ProductListComponent {
     this.productStore.loadProducts();
   }
 
+  /** Real address of a page, so search engines can follow the pager and people can open a new tab. */
+  pageHref(page: number): string {
+    return this.router.serializeUrl(
+      this.router.createUrlTree([], {
+        relativeTo: this.route,
+        queryParams: { page: page > 1 ? page : null },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  }
+
+  onPageClick(event: MouseEvent, page: number): void {
+    // Leave "open in a new tab" clicks to the browser.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    this.goToPage(page);
+  }
+
   goToPage(page: number): void {
     const target = Math.min(Math.max(1, page), this.productStore.totalPages());
     if (target === this.productStore.currentPage()) {

@@ -14,6 +14,8 @@ const LAURA_ASHLEY = 'how-to-identify-and-date-vintage-laura-ashley-dresses';
 
 describe('DesignerPageComponent further reading', () => {
   let http: HttpTestingController;
+  const products = signal<unknown[]>([]);
+  let jsonLd: string;
 
   function create(slug: string): ComponentFixture<DesignerPageComponent> {
     const params = convertToParamMap({ slug });
@@ -24,15 +26,15 @@ describe('DesignerPageComponent further reading', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: { paramMap: params } } },
-        { provide: ProductStore, useValue: { liveProducts: signal([]) } },
-        { provide: SeoService, useValue: { updateTags: () => undefined, setJsonLd: () => undefined } },
+        { provide: ProductStore, useValue: { liveProducts: products } },
+        { provide: SeoService, useValue: { updateTags: () => undefined, setJsonLd: (v: object) => (jsonLd = JSON.stringify(v)) } },
         {
           provide: CategoryService,
           useValue: {
             load: () => undefined,
             loaded: signal(true),
             find: () => ({ id: slug, slug, name: slug, contentKey: slug, intro: '', body: '', tagline: '' }),
-            productsIn: () => [],
+            productsIn: (_: unknown, all: unknown[]) => all,
           },
         },
       ],
@@ -49,6 +51,7 @@ describe('DesignerPageComponent further reading', () => {
     return Array.from(links).map((a) => a.getAttribute('href'));
   }
 
+  beforeEach(() => products.set([]));
   afterEach(() => http.verify());
 
   it('leaves out a draft post, and the empty section with it', () => {
@@ -71,5 +74,16 @@ describe('DesignerPageComponent further reading', () => {
     http.expectOne(`${environment.apiUrl}/api/blog`).flush('', { status: 500, statusText: 'Error' });
 
     expect(blogLinks(fixture)).toEqual([]);
+  });
+
+  it('puts pieces that load after the page into the structured data', () => {
+    const fixture = create('laura-ashley');
+    http.expectOne(`${environment.apiUrl}/api/blog`).flush([]);
+    expect(jsonLd).toContain('"numberOfItems":0');
+
+    products.set([{ id: '1', slug: 'late-dress', name: 'Late dress', imageUrl: '' }]);
+    fixture.detectChanges();
+
+    expect(jsonLd).toContain('/product/late-dress');
   });
 });

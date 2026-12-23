@@ -100,11 +100,12 @@ export class DesignerPageComponent {
         return;
       }
       const key = `${d.id}:${d.slug}:${d.metaTitle}:${d.metaDescription}`;
-      if (this.seoApplied() === key) {
-        return;
+      if (this.seoApplied() !== key) {
+        this.seoApplied.set(key);
+        this.applyMeta(d);
       }
-      this.seoApplied.set(key);
-      this.applySeo(d);
+      // Separate from the tags above: the pieces can load after the page does.
+      this.applyJsonLd(d, this.products());
     });
   }
 
@@ -138,14 +139,15 @@ export class DesignerPageComponent {
     this.seo.updateTags({ title: 'Designer not found', noIndex: true });
   }
 
-  private applySeo(d: SubCategory): void {
+  private applyMeta(d: SubCategory): void {
     this.seo.updateTags({
       title: d.metaTitle || `Vintage ${d.name}`,
       description: d.metaDescription || d.intro,
       url: `/designers/${d.slug}`,
     });
+  }
 
-    const products = this.categories.productsIn(d, this.productStore.liveProducts());
+  private applyJsonLd(d: SubCategory, products: readonly Product[]): void {
     const pageUrl = `https://edenrelics.co.uk/designers/${d.slug}`;
     // FAQ schema from the visible identification section — the answer text is the
     // same tips shown on the page (Google's requirement for FAQPage).
