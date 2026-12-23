@@ -46,6 +46,7 @@ public class FinanceController(
     }
 
     [HttpPost("upload-receipt")]
+    [RequestSizeLimit(UploadLimits.ReceiptRequestBytes)]
     public async Task<ActionResult> UploadReceipt(IFormFile file)
     {
         string[] allowedExtensions = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];

@@ -25,14 +25,16 @@ builder.Services.AddControllers()
         // Serialize enums (e.g. ProductStatus) as kebab-case strings rather than ints
         // so frontend payloads stay readable.
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.KebabCaseLower));
+        options.JsonSerializerOptions.Converters.Add(new NulRejectingStringConverter());
     });
 builder.Services.AddOpenApi();
 
-// Allow large uploads; the real per-request cap is enforced in the upload
-// controllers using UploadLimits.MaxUploadBytes (4GB, under R2's 5GB single-part PUT limit).
+// Small by default so an anonymous caller can't post huge bodies. Upload routes raise it with
+// [RequestSizeLimit]; the big admin ones are capped by UploadLimits.MaxUploadBytes (4GB, under
+// R2's 5GB single-part PUT limit).
 builder.Services.Configure<KestrelServerOptions>(options =>
 {
-    options.Limits.MaxRequestBodySize = null;
+    options.Limits.MaxRequestBodySize = UploadLimits.DefaultRequestBytes;
 });
 builder.Services.Configure<FormOptions>(options =>
 {
@@ -448,6 +450,16 @@ app.UseStaticFiles(new StaticFileOptions
     {
         ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
+});
+// PostgreSQL text can't hold a NUL character, so one in a search would be a server error.
+app.Use(async (context, next) =>
+{
+    if (context.Request.QueryString.Value?.Contains("%00", StringComparison.Ordinal) == true)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    await next();
 });
 app.UseRateLimiter();
 app.UseAuthentication();

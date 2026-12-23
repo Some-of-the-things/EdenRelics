@@ -154,6 +154,7 @@ public class MonzoController(
     }
 
     [HttpPost("transactions/{id:guid}/upload-receipt")]
+    [RequestSizeLimit(UploadLimits.ReceiptRequestBytes)]
     public async Task<ActionResult<MonzoTransactionDto>> UploadReceipt(Guid id, IFormFile file)
     {
         string[] allowedExtensions = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];

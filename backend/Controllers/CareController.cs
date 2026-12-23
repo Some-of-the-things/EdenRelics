@@ -60,6 +60,7 @@ public class CareController(ICareService care) : ControllerBase
     /// so it's rate-limited and only works when AI is configured. Best-guess, never authoritative.
     /// </summary>
     [HttpPost("identify")]
+    [RequestSizeLimit(UploadLimits.CarePhotoRequestBytes)]
     [EnableRateLimiting("contact")]
     public async Task<ActionResult<CareIdentifyResultDto>> Identify([FromBody] CareIdentifyRequest req)
     {
