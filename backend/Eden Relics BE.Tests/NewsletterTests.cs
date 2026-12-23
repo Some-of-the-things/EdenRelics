@@ -176,7 +176,7 @@ public class NewsletterTests : IClassFixture<ApiFactory>
         await ResetAsync();
         await SubscribeAsync("a@example.com", "b@example.com", "c@example.com", "gone@example.com");
         HttpClient anon = _factory.CreateClient();
-        await anon.PostAsJsonAsync("/api/mailing-list/unsubscribe", new { email = "gone@example.com" });
+        await Helpers.Unsubscribe(_factory, "gone@example.com");
 
         HttpClient admin = await AdminClient("nl-send@test.com");
         Assert.Equal(3, (await admin.GetFromJsonAsync<NewsletterAudienceDto>("/api/newsletters/audience", JsonOptions))!.ActiveCount);

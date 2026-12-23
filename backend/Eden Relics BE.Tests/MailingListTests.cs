@@ -68,44 +68,21 @@ public class MailingListTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Unsubscribe_ExistingEmail_Returns200()
+    public async Task KnowingAnAddress_IsNotEnoughToUnsubscribeIt()
     {
         HttpClient client = _factory.CreateClient();
-        await client.PostAsJsonAsync("/api/mailing-list/subscribe", new
-        {
-            email = "will-unsub@test.com"
-        });
+        await client.PostAsJsonAsync("/api/mailing-list/subscribe", new { email = "stays-on@test.com" });
 
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/mailing-list/unsubscribe", new
-        {
-            email = "will-unsub@test.com"
-        });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/mailing-list/unsubscribe", new { email = "stays-on@test.com" });
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        MessageResponse? result = await response.Content.ReadFromJsonAsync<MessageResponse>(JsonOptions);
-        Assert.Equal("You have been unsubscribed.", result!.Message);
-    }
+        await RegisterAdmin(client, _factory, "unsub-admin@test.com");
+        List<SubscriberResponse>? subs = await client.GetFromJsonAsync<List<SubscriberResponse>>("/api/mailing-list/subscribers", JsonOptions);
+        Assert.Contains(subs!, s => s.Email == "stays-on@test.com");
 
-    [Fact]
-    public async Task Unsubscribe_NonExistentEmail_Returns200()
-    {
-        HttpClient client = _factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/mailing-list/unsubscribe", new
-        {
-            email = "never-subscribed@test.com"
-        });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task Unsubscribe_EmptyEmail_Returns400()
-    {
-        HttpClient client = _factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/mailing-list/unsubscribe", new
-        {
-            email = ""
-        });
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await Unsubscribe(_factory, "stays-on@test.com");
+        subs = await client.GetFromJsonAsync<List<SubscriberResponse>>("/api/mailing-list/subscribers", JsonOptions);
+        Assert.DoesNotContain(subs!, s => s.Email == "stays-on@test.com");
     }
 
     [Fact]
@@ -116,10 +93,7 @@ public class MailingListTests : IClassFixture<ApiFactory>
         {
             email = "resub@test.com"
         });
-        await client.PostAsJsonAsync("/api/mailing-list/unsubscribe", new
-        {
-            email = "resub@test.com"
-        });
+        await Unsubscribe(_factory, "resub@test.com");
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/mailing-list/subscribe", new
         {
@@ -145,10 +119,7 @@ public class MailingListTests : IClassFixture<ApiFactory>
         {
             email = "inactive-sub@test.com"
         });
-        await client.PostAsJsonAsync("/api/mailing-list/unsubscribe", new
-        {
-            email = "inactive-sub@test.com"
-        });
+        await Unsubscribe(_factory, "inactive-sub@test.com");
 
         List<SubscriberResponse>? subs = await client.GetFromJsonAsync<List<SubscriberResponse>>("/api/mailing-list/subscribers", JsonOptions);
         Assert.NotNull(subs);

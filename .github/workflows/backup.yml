@@ -70,16 +70,37 @@ jobs:
           ORDERS=$(gunzip -c "$FILE" | grep -c '^COPY public."Orders" ')
           echo "Orders table sections found: $ORDERS"
 
+      - name: Encrypt the dump
+        # Only the encrypted file is uploaded. The passphrase is also kept in the owner's
+        # password manager: GitHub never shows it again, and without it no backup can be opened.
+        run: |
+          set -euo pipefail
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::BACKUP_PASSPHRASE is missing or shorter than 20 characters."
+            exit 1
+          fi
+          if [[ "$BACKUP_PASSPHRASE" =~ ^[[:space:]] || "$BACKUP_PASSPHRASE" =~ [[:space:]]$ || "$BACKUP_PASSPHRASE" == *$'\n'* ]]; then
+            echo "::error::BACKUP_PASSPHRASE has a stray space or line break. Save it again without it."
+            exit 1
+          fi
+          FILE="/tmp/edenrelics_${TIMESTAMP}.sql.gz"
+          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 --compress-algo none \
+            --output "$FILE.gpg" "$FILE" 3<<<"$BACKUP_PASSPHRASE"
+          ls -lh "$FILE.gpg"
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+
       - name: Upload daily backup to R2
         run: |
-          aws s3 cp "/tmp/edenrelics_${TIMESTAMP}.sql.gz" "s3://${R2_BUCKET}/daily/edenrelics_${TIMESTAMP}.sql.gz" --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp "/tmp/edenrelics_${TIMESTAMP}.sql.gz.gpg" "s3://${R2_BUCKET}/daily/edenrelics_${TIMESTAMP}.sql.gz.gpg" --endpoint-url "$R2_ENDPOINT"
           echo "Daily backup uploaded."
 
       - name: Upload weekly backup (Sundays)
         run: |
           DOW=$(date -u +%u)
           if [ "$DOW" = "7" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            aws s3 cp "/tmp/edenrelics_${TIMESTAMP}.sql.gz" "s3://${R2_BUCKET}/weekly/edenrelics_${TIMESTAMP}.sql.gz" --endpoint-url "$R2_ENDPOINT"
+            aws s3 cp "/tmp/edenrelics_${TIMESTAMP}.sql.gz.gpg" "s3://${R2_BUCKET}/weekly/edenrelics_${TIMESTAMP}.sql.gz.gpg" --endpoint-url "$R2_ENDPOINT"
             echo "Weekly backup uploaded."
           else
             echo "Not Sunday (day $DOW), skipping weekly backup."
@@ -89,9 +110,13 @@ jobs:
         # Before pruning, so old copies are only removed once the new one is known to be good.
         run: |
           set -euo pipefail
-          aws s3 cp "s3://${R2_BUCKET}/daily/edenrelics_${TIMESTAMP}.sql.gz" /tmp/stored.sql.gz --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp "s3://${R2_BUCKET}/daily/edenrelics_${TIMESTAMP}.sql.gz.gpg" /tmp/stored.sql.gz.gpg --endpoint-url "$R2_ENDPOINT"
+          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --output /tmp/stored.sql.gz --decrypt /tmp/stored.sql.gz.gpg 3<<<"$BACKUP_PASSPHRASE"
           cmp "/tmp/edenrelics_${TIMESTAMP}.sql.gz" /tmp/stored.sql.gz
-          echo "Backup verified."
+          echo "Backup verified: the stored copy decrypts to the original."
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
 
       - name: Prune old daily backups (keep 7)
         run: |

@@ -6,7 +6,6 @@ public interface IMailingListService
 {
     /// <summary>Returns false when the address isn't a usable email address.</summary>
     Task<bool> SubscribeAsync(MailingListSubscribeDto dto);
-    Task UnsubscribeAsync(string email);
 
     /// <summary>One-click unsubscribe from a newsletter link or header. False if the token is unknown.</summary>
     Task<bool> UnsubscribeByTokenAsync(string token);
@@ -23,5 +22,4 @@ public interface IMailingListService
 }
 
 public record MailingListSubscribeDto(string Email, string? FirstName, string? Source);
-public record MailingListUnsubscribeDto(string Email);
 public record MailingListSubscriberDto(Guid Id, string Email, string? FirstName, string Source, DateTime CreatedAtUtc);
