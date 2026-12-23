@@ -28,6 +28,9 @@ public class AuthController : ControllerBase
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IEmailService _emailService;
     private readonly PasswordHasher<User> _passwordHasher = new();
+
+    /// <summary>Hash of a random password nobody has; see <see cref="Login"/>.</summary>
+    private static readonly string DummyPasswordHash = new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
     private readonly JwtTokenService _tokenService;
 
     private readonly IWebHostEnvironment _environment;
@@ -80,8 +83,11 @@ public class AuthController : ControllerBase
         IEnumerable<User> users = await _userRepository.FindAsync(u => u.Email == dto.Email.ToLowerInvariant());
         User? user = users.FirstOrDefault();
 
-        if (user is null)
+        // Unknown emails, and accounts with no password (social sign-in), still pay for a full
+        // password check, so the response time doesn't show which emails have accounts.
+        if (user is null || string.IsNullOrEmpty(user.PasswordHash))
         {
+            _passwordHasher.VerifyHashedPassword(null!, DummyPasswordHash, dto.Password);
             return Unauthorized(new { message = "Invalid email or password." });
         }
 
