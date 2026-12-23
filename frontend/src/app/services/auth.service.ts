@@ -272,9 +272,14 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.apiUrl}/resend-verification`, {}, this.authHeaders());
   }
 
-  externalLogin(provider: string, idToken: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/external-login`, { provider, idToken })
-      .pipe(tap(res => this.setSession(res)));
+  /** Accounts with two-factor on get a challenge instead of a session, as with a password. */
+  externalLogin(provider: string, idToken: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.apiUrl}/external-login`, { provider, idToken })
+      .pipe(tap(res => {
+        if (!('mfaRequired' in res)) {
+          this.setSession(res);
+        }
+      }));
   }
 
   private readonly accountUrl = `${environment.apiUrl}/api/account`;

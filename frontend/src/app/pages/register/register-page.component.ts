@@ -38,7 +38,14 @@ export class RegisterPageComponent implements OnInit {
 
   onSocialLogin(event: { provider: string; idToken: string }): void {
     this.auth.externalLogin(event.provider, event.idToken).subscribe({
-      next: () => this.router.navigate(['/account']),
+      next: (res) => {
+        if ('mfaRequired' in res) {
+          // An existing account with two-factor on: the sign-in page asks for the code.
+          this.router.navigate(['/login'], { state: { mfaToken: res.mfaToken } });
+        } else {
+          this.router.navigate(['/account']);
+        }
+      },
       error: () => this.error.set('Social login failed. Please try again.'),
     });
   }

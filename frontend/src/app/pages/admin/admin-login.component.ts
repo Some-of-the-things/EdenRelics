@@ -22,6 +22,11 @@ export class AdminLoginComponent implements OnInit {
 
   constructor() {
     this.passkeySupported.set(this.passkey.supportsPasskeys());
+    // The register page sends people here for their code after a social sign-in.
+    const handedOver: unknown = this.router.currentNavigation()?.extras.state?.['mfaToken'];
+    if (typeof handedOver === 'string') {
+      this.mfaToken.set(handedOver);
+    }
   }
 
   ngOnInit(): void {
@@ -58,8 +63,15 @@ export class AdminLoginComponent implements OnInit {
   }
 
   onSocialLogin(event: { provider: string; idToken: string }): void {
+    this.error.set('');
     this.auth.externalLogin(event.provider, event.idToken).subscribe({
-      next: () => this.navigateAfterLogin(),
+      next: (res) => {
+        if ('mfaRequired' in res) {
+          this.mfaToken.set(res.mfaToken);
+        } else {
+          this.navigateAfterLogin();
+        }
+      },
       error: () => this.error.set('Social login failed. Please try again.'),
     });
   }
