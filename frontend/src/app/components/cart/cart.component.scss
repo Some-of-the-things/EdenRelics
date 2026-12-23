@@ -266,12 +266,13 @@
 /* Checkout form */
 .checkout {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  /* minmax(0, …): a plain 1fr column widens to fit the longest dress name in the summary */
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 2.5rem;
   align-items: start;
 
   @media (max-width: 800px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
