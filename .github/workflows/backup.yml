@@ -20,8 +20,32 @@ jobs:
       # R2 only accepts "auto"; without it uploads sometimes fail with InvalidRegionName.
       AWS_DEFAULT_REGION: auto
     steps:
-      - name: Install PostgreSQL client
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Install PostgreSQL 17 client
+        # pg_dump refuses a server newer than itself, and production runs 17.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Setup Fly CLI
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Open a tunnel to the database
+        # The database has no public address, only Fly's private network.
+        run: |
+          nohup flyctl proxy 15432:5432 -a eden-relics-db > /tmp/proxy.log 2>&1 &
+          for i in $(seq 1 30); do
+            if pg_isready -q -h localhost -p 15432; then
+              echo "Tunnel is up."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/proxy.log
+          exit 1
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
       - name: Dump database
         # pipefail: without it a failed pg_dump is hidden by gzip succeeding.
@@ -30,7 +54,9 @@ jobs:
           TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           echo "TIMESTAMP=$TIMESTAMP" >> $GITHUB_ENV
           echo "Dumping database at $TIMESTAMP..."
-          pg_dump "$DATABASE_URL" --no-owner --no-privileges | gzip > "/tmp/edenrelics_${TIMESTAMP}.sql.gz"
+          # Same login and database as the app, but through the tunnel (which is already encrypted).
+          TUNNEL_URL=$(printf '%s' "$DATABASE_URL" | sed -E 's#@[^/@]+/([^?]*).*$#@localhost:15432/\1?sslmode=disable#')
+          /usr/lib/postgresql/17/bin/pg_dump "$TUNNEL_URL" --no-owner --no-privileges | gzip > "/tmp/edenrelics_${TIMESTAMP}.sql.gz"
           ls -lh /tmp/edenrelics_*.sql.gz
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
