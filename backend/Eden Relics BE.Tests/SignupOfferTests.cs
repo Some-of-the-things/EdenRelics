@@ -84,7 +84,7 @@ public class SignupOfferTests : IClassFixture<ApiFactory>
         Assert.Contains("List-Unsubscribe", email.Headers!.Keys);
 
         // Unsubscribing and joining again doesn't earn a second code.
-        await _factory.CreateClient().PostAsJsonAsync("/api/mailing-list/unsubscribe", new { email = "new-joiner@example.com" });
+        await Helpers.Unsubscribe(_factory, "new-joiner@example.com");
         await Subscribe("new-joiner@example.com");
         Assert.Single(await CodesFor("new-joiner@example.com"));
     }
@@ -100,7 +100,7 @@ public class SignupOfferTests : IClassFixture<ApiFactory>
         await Subscribe("unlucky@example.com");
         Assert.Empty(await CodesFor("unlucky@example.com"));
 
-        await _factory.CreateClient().PostAsJsonAsync("/api/mailing-list/unsubscribe", new { email = "unlucky@example.com" });
+        await Helpers.Unsubscribe(_factory, "unlucky@example.com");
         await Subscribe("unlucky@example.com");
         DiscountCode code = Assert.Single(await CodesFor("unlucky@example.com"));
         Assert.Contains(Mailer.Sent, e => e.To == "unlucky@example.com" && e.Html.Contains(code.Code));

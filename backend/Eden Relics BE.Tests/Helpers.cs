@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,6 +15,16 @@ public static class Helpers
     {
         PropertyNameCaseInsensitive = true
     };
+
+    /// <summary>Unsubscribes the way a real reader does: with the secret link from their own email.</summary>
+    public static async Task Unsubscribe(WebApplicationFactory<Program> factory, string email)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        EdenRelicsDbContext db = scope.ServiceProvider.GetRequiredService<EdenRelicsDbContext>();
+        string token = (await db.MailingListSubscribers.AsNoTracking().FirstAsync(s => s.Email == email)).UnsubscribeToken!;
+        HttpResponseMessage response = await factory.CreateClient().PostAsJsonAsync("/api/mailing-list/unsubscribe-token", new { token });
+        response.EnsureSuccessStatusCode();
+    }
 
     public static async Task<(string Token, AuthResponse Auth)> RegisterAndLogin(HttpClient client, string email = "test@example.com")
     {

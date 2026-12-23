@@ -131,7 +131,7 @@ public class EarlyAccessTests : IClassFixture<ApiFactory>
         Assert.DoesNotContain(piece.Id, await PublicIds(expired));
 
         // Leaving the list ends access, even with the link.
-        await _factory.CreateClient().PostAsJsonAsync("/api/mailing-list/unsubscribe", new { email = "ea-fan@example.com" });
+        await Helpers.Unsubscribe(_factory, "ea-fan@example.com");
         Assert.DoesNotContain(piece.Id, await PublicIds(withLink));
     }
 

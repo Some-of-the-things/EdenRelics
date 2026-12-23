@@ -55,16 +55,6 @@ public class MailingListService(
         return true;
     }
 
-    public async Task UnsubscribeAsync(string email)
-    {
-        string normalized = email.Trim().ToLowerInvariant();
-        MailingListSubscriber? sub = (await repository.FindAsync(m => m.Email == normalized)).FirstOrDefault();
-        if (sub is not null)
-        {
-            await SetUnsubscribedAsync(sub);
-        }
-    }
-
     public async Task<bool> UnsubscribeByTokenAsync(string token)
     {
         MailingListSubscriber? sub = await FindByTokenAsync(token);

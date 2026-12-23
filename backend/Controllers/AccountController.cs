@@ -19,11 +19,13 @@ public class AccountController : ControllerBase
     private readonly IRepository<User> _userRepository;
     private readonly PasswordHasher<User> _passwordHasher = new();
     private readonly JwtTokenService _tokenService;
+    private readonly MfaAttemptLimiter _mfaAttempts;
 
-    public AccountController(IRepository<User> userRepository, JwtTokenService tokenService)
+    public AccountController(IRepository<User> userRepository, JwtTokenService tokenService, MfaAttemptLimiter mfaAttempts)
     {
         _userRepository = userRepository;
         _tokenService = tokenService;
+        _mfaAttempts = mfaAttempts;
     }
 
     [HttpGet("profile")]
@@ -208,6 +210,12 @@ public class AccountController : ControllerBase
             return BadRequest(new { message = "MFA is not enabled." });
         }
 
+        // Shares the sign-in limit: otherwise a stolen session could guess its way to turning this off.
+        if (!_mfaAttempts.TryBegin(user.Id))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = MfaAttemptLimiter.LockedMessage });
+        }
+
         Totp totp = new(Base32Encoding.ToBytes(user.MfaSecret));
         bool valid = totp.VerifyTotp(dto.Code, out _, new VerificationWindow(previous: 1, future: 1));
 
@@ -215,6 +223,7 @@ public class AccountController : ControllerBase
         {
             return BadRequest(new { message = "Invalid code." });
         }
+        _mfaAttempts.Succeeded(user.Id);
 
         user.MfaEnabled = false;
         user.MfaSecret = null;

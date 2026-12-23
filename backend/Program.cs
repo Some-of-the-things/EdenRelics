@@ -98,6 +98,22 @@ builder.Services.AddRateLimiter(options =>
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));
+    // Product view and "in baskets" counters. Separate from public-write so that browsing
+    // quickly never uses up someone's allowance for checking out.
+    options.AddPolicy("counter", httpContext =>
+        isTesting
+            ? RateLimitPartition.GetNoLimiter("none")
+            : RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Request.Headers["Fly-Client-IP"].FirstOrDefault()
+                    ?? httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
+                    ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                    ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 60,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
 });
 builder.Services.AddResponseCompression(options =>
 {
@@ -183,6 +199,8 @@ builder.Services.AddSingleton<ImageStorageService>();
 
 // Cart interest tracking
 builder.Services.AddSingleton<CartInterestService>();
+builder.Services.AddSingleton<MfaAttemptLimiter>();
+builder.Services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
 
 // Scheduled/singleton background jobs must run on exactly ONE instance when scaled out,
 // or they double-fire: duplicate reminder emails, duplicate SEO snapshots, and racing

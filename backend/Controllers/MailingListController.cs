@@ -23,19 +23,6 @@ public class MailingListController(IMailingListService mailingList) : Controller
         return Ok(new { message = "You're on the list!" });
     }
 
-    [HttpPost("unsubscribe")]
-    [EnableRateLimiting("contact")]
-    public async Task<ActionResult> Unsubscribe([FromBody] MailingListUnsubscribeDto dto)
-    {
-        if (string.IsNullOrWhiteSpace(dto.Email))
-        {
-            return BadRequest(new { message = "Email is required." });
-        }
-
-        await mailingList.UnsubscribeAsync(dto.Email);
-        return Ok(new { message = "You have been unsubscribed." });
-    }
-
     /// <summary>
     /// RFC 8058 one-click unsubscribe, the target of every newsletter's List-Unsubscribe header.
     /// Mail providers POST here with no cookies or credentials; it must succeed without a page.

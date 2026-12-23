@@ -32,11 +32,13 @@ public class AuthController : ControllerBase
     /// <summary>Hash of a random password nobody has; see <see cref="Login"/>.</summary>
     private static readonly string DummyPasswordHash = new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
     private readonly JwtTokenService _tokenService;
+    private readonly MfaAttemptLimiter _mfaAttempts;
+    private readonly IGoogleTokenVerifier _googleTokens;
 
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IRepository<User> userRepository, IConfiguration configuration, IHttpClientFactory httpClientFactory, IEmailService emailService, IWebHostEnvironment environment, ILogger<AuthController> logger, JwtTokenService tokenService)
+    public AuthController(IRepository<User> userRepository, IConfiguration configuration, IHttpClientFactory httpClientFactory, IEmailService emailService, IWebHostEnvironment environment, ILogger<AuthController> logger, JwtTokenService tokenService, MfaAttemptLimiter mfaAttempts, IGoogleTokenVerifier googleTokens)
     {
         _userRepository = userRepository;
         _configuration = configuration;
@@ -45,6 +47,8 @@ public class AuthController : ControllerBase
         _environment = environment;
         _logger = logger;
         _tokenService = tokenService;
+        _mfaAttempts = mfaAttempts;
+        _googleTokens = googleTokens;
     }
 
     [HttpPost("register")]
@@ -122,6 +126,11 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Invalid MFA session." });
         }
 
+        if (!_mfaAttempts.TryBegin(user.Id))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = MfaAttemptLimiter.LockedMessage });
+        }
+
         Totp totp = new(Base32Encoding.ToBytes(user.MfaSecret));
         bool valid = totp.VerifyTotp(dto.Code, out _, new VerificationWindow(previous: 1, future: 1));
 
@@ -129,6 +138,7 @@ public class AuthController : ControllerBase
         {
             return BadRequest(new { message = "Invalid code. Please try again." });
         }
+        _mfaAttempts.Succeeded(user.Id);
 
         string token = GenerateToken(user);
         return Ok(new AuthResponseDto(token, ToDto(user)));
@@ -252,6 +262,12 @@ public class AuthController : ControllerBase
         // If not found, look by email — only link if the existing account's email is verified
         if (user is null)
         {
+            // Below here the address decides whose account this is, so the provider must vouch for it.
+            if (!info.EmailVerified)
+            {
+                return BadRequest(new { message = "Please verify your email address with your sign-in provider first, or sign in with a password." });
+            }
+
             IEnumerable<User> byEmail = await _userRepository.FindAsync(
                 u => u.Email == info.Email.ToLowerInvariant());
             user = byEmail.FirstOrDefault();
@@ -302,12 +318,8 @@ public class AuthController : ControllerBase
         {
             string? clientId = _configuration["OAuth:Google:ClientId"];
             _logger.LogInformation("Verifying Google token with ClientId: {ClientId}", clientId?[..20] + "...");
-            GoogleJsonWebSignature.ValidationSettings settings = new()
-            {
-                Audience = [clientId!]
-            };
-            GoogleJsonWebSignature.Payload payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
-            return new ExternalUserInfo(payload.Subject, payload.Email, payload.GivenName, payload.FamilyName);
+            GoogleJsonWebSignature.Payload payload = await _googleTokens.VerifyAsync(idToken, clientId!);
+            return new ExternalUserInfo(payload.Subject, payload.Email, payload.GivenName, payload.FamilyName, payload.EmailVerified);
         }
         catch (Exception ex)
         {
@@ -433,7 +445,7 @@ public class AuthController : ControllerBase
         }
     }
 
-    private record ExternalUserInfo(string ProviderId, string Email, string? FirstName, string? LastName);
+    private record ExternalUserInfo(string ProviderId, string Email, string? FirstName, string? LastName, bool EmailVerified = true);
 
     private string GenerateToken(User user) => _tokenService.GenerateToken(user);
 

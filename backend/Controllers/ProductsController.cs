@@ -12,6 +12,7 @@ using Eden_Relics_BE.Repositories;
 using Eden_Relics_BE.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden_Relics_BE.Controllers;
@@ -773,6 +774,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/view")]
+    [EnableRateLimiting("counter")]
     public async Task<IActionResult> RecordView(Guid id, [FromBody] RecordViewDto? dto = null)
     {
         Product? product = await _repository.GetByIdAsync(id);
@@ -828,6 +830,7 @@ public class ProductsController : ControllerBase
     public record RecordViewDto(string? Referrer = null, string? UtmSource = null, string? UtmMedium = null, string? UtmCampaign = null, string? ScreenResolution = null);
 
     [HttpPost("{id:guid}/cart-interest")]
+    [EnableRateLimiting("counter")]
     public async Task<IActionResult> AddCartInterest(Guid id, [FromBody] CartInterestDto? dto = null)
     {
         Product? product = await _repository.GetByIdAsync(id);
@@ -840,11 +843,16 @@ public class ProductsController : ControllerBase
             ?? Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
             ?? HttpContext.Connection.RemoteIpAddress?.ToString()
             ?? "unknown";
+        if (sessionId.Length > CartInterestService.MaxSessionIdLength)
+        {
+            return BadRequest();
+        }
         _cartInterest.Add(id, sessionId);
         return Ok(new { count = _cartInterest.GetCount(id) });
     }
 
     [HttpDelete("{id:guid}/cart-interest")]
+    [EnableRateLimiting("counter")]
     public async Task<IActionResult> RemoveCartInterest(Guid id, [FromQuery] string? sessionId = null)
     {
         Product? product = await _repository.GetByIdAsync(id);
