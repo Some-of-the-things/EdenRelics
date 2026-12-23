@@ -135,40 +135,40 @@
 
   @if (productStore.totalPages() > 1) {
     <nav class="products__pager" aria-label="Product pages">
-      <button
-        type="button"
-        class="products__pager-btn products__pager-btn--step"
-        (click)="goToPage(productStore.currentPage() - 1)"
-        [disabled]="productStore.currentPage() <= 1"
-        aria-label="Previous page"
-      >
-        ← Prev
-      </button>
+      @if (productStore.currentPage() > 1) {
+        <a
+          class="products__pager-btn products__pager-btn--step"
+          [attr.href]="pageHref(productStore.currentPage() - 1)"
+          (click)="onPageClick($event, productStore.currentPage() - 1)"
+          aria-label="Prev page"
+        >← Prev</a>
+      } @else {
+        <span class="products__pager-btn products__pager-btn--step products__pager-btn--off" aria-hidden="true">← Prev</span>
+      }
       <ul class="products__pager-list">
         @for (n of pageNumbers(); track n) {
           <li>
-            <button
-              type="button"
+            <a
               class="products__pager-btn products__pager-btn--num"
+              [attr.href]="pageHref(n)"
               [class.active]="n === productStore.currentPage()"
               [attr.aria-current]="n === productStore.currentPage() ? 'page' : null"
               [attr.aria-label]="'Go to page ' + n"
-              (click)="goToPage(n)"
-            >
-              {{ n }}
-            </button>
+              (click)="onPageClick($event, n)"
+            >{{ n }}</a>
           </li>
         }
       </ul>
-      <button
-        type="button"
-        class="products__pager-btn products__pager-btn--step"
-        (click)="goToPage(productStore.currentPage() + 1)"
-        [disabled]="productStore.currentPage() >= productStore.totalPages()"
-        aria-label="Next page"
-      >
-        Next →
-      </button>
+      @if (productStore.currentPage() < productStore.totalPages()) {
+        <a
+          class="products__pager-btn products__pager-btn--step"
+          [attr.href]="pageHref(productStore.currentPage() + 1)"
+          (click)="onPageClick($event, productStore.currentPage() + 1)"
+          aria-label="Next page"
+        >Next →</a>
+      } @else {
+        <span class="products__pager-btn products__pager-btn--step products__pager-btn--off" aria-hidden="true">Next →</span>
+      }
     </nav>
   }
 

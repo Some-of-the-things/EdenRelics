@@ -278,6 +278,14 @@ public class AuthController : ControllerBase
             await _userRepository.AddAsync(user);
         }
 
+        // Same second step as password and passkey sign-in: the provider proves the address, not
+        // the shop's own two-factor.
+        if (user.MfaEnabled)
+        {
+            string mfaToken = GenerateMfaToken(user);
+            return Ok(new { mfaRequired = true, mfaToken });
+        }
+
         string token = GenerateToken(user);
         return Ok(new AuthResponseDto(token, ToDto(user)));
     }

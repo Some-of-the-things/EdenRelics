@@ -470,7 +470,11 @@
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition), color var(--transition);
 
-  &:hover:not(:disabled):not(.active) {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+
+  &:hover:not(.products__pager-btn--off):not(.active) {
     border-color: var(--border-dark);
     color: var(--text-primary);
     background: var(--bg-secondary);
@@ -481,7 +485,7 @@
     outline-offset: 2px;
   }
 
-  &:disabled {
+  &--off {
     opacity: 0.45;
     cursor: not-allowed;
   }

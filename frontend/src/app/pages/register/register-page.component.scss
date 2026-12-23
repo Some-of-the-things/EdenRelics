@@ -94,10 +94,7 @@
 
   a {
     color: var(--accent);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
+    text-decoration: underline; // colour alone can't mark a link within a sentence
+    text-underline-offset: 2px;
   }
 }

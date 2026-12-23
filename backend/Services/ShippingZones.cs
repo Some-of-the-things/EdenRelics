@@ -22,30 +22,9 @@ public static class ShippingZones
             new("GB", "United Kingdom"),
         ]),
 
-        new("europe", "Europe", "europe", "5–10 working days", 9.95m,
-        [
-            new("IE", "Ireland"),
-            new("FR", "France"),
-            new("DE", "Germany"),
-            new("NL", "Netherlands"),
-            new("BE", "Belgium"),
-            new("ES", "Spain"),
-            new("PT", "Portugal"),
-            new("IT", "Italy"),
-            new("AT", "Austria"),
-            new("CH", "Switzerland"),
-            new("SE", "Sweden"),
-            new("DK", "Denmark"),
-            new("NO", "Norway"),
-            new("FI", "Finland"),
-            new("PL", "Poland"),
-            new("CZ", "Czech Republic"),
-            new("GR", "Greece"),
-            new("HR", "Croatia"),
-            new("HU", "Hungary"),
-            new("RO", "Romania"),
-            new("LU", "Luxembourg"),
-        ]),
+        // No Europe zone, on purpose (December 2026): selling into the EU brings product-safety
+        // representatives, packaging registration and customs charges that a shop this size can't
+        // justify. Norway and Switzerland went with it. Anywhere not listed here can't be ordered to.
 
         new("north-america", "North America", "international", "7–14 working days", 14.95m,
         [
@@ -83,6 +62,15 @@ public static class ShippingZones
             new("MX", "Mexico"),
         ]),
     ];
+
+    /// <summary>True when we deliver to this country, given as a code or a name.</summary>
+    public static bool DeliversTo(string? country)
+    {
+        string normalised = (country ?? string.Empty).Trim();
+        return All.Any(z => z.Countries.Any(c =>
+            c.Code.Equals(normalised, StringComparison.OrdinalIgnoreCase) ||
+            c.Name.Equals(normalised, StringComparison.OrdinalIgnoreCase)));
+    }
 
     public static decimal GetShippingCost(string? shippingMethod, string? country)
     {

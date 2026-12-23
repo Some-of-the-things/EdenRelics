@@ -3,7 +3,7 @@
     <h2 id="home-reviews-title" class="home-reviews__title">What our customers say</h2>
     @if (rating) {
       <a class="home-reviews__google-btn" [href]="profileUrl" target="_blank" rel="noopener noreferrer"
-         [attr.aria-label]="rating + ' out of 5 on Google. See our Google reviews (opens in a new tab)'">
+         [attr.aria-label]="rating + ' on Google, out of 5. See our Google reviews (opens in a new tab)'">
         <app-review-stars [rating]="+rating" size="15px" />
         <span>{{ rating }} on Google</span>
       </a>

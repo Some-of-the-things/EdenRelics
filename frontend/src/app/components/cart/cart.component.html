@@ -91,13 +91,15 @@
             </label>
             <label class="checkout__field">
               <span>Country</span>
-              <select [(ngModel)]="shipping.country" name="shipCountry" required (ngModelChange)="onCountryChange()">
+              <select [(ngModel)]="shipping.country" name="shipCountry" required aria-describedby="delivery-countries" (ngModelChange)="onCountryChange()">
+                <option value="" disabled>Choose a country</option>
                 @for (c of countries; track c.code) {
                   <option [value]="c.code">{{ c.name }}</option>
                 }
               </select>
             </label>
           </div>
+          <p class="checkout__hint" id="delivery-countries">Sorry, we don't deliver to the EU, Norway or Switzerland at the moment.</p>
         </section>
 
         <!-- Gift option -->

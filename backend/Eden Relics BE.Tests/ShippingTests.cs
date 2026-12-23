@@ -23,7 +23,7 @@ public class ShippingTests : IClassFixture<ApiFactory>
 
         string json = await response.Content.ReadAsStringAsync();
         JsonElement zones = JsonDocument.Parse(json).RootElement;
-        Assert.True(zones.GetArrayLength() >= 7, "Expected at least 7 shipping zones");
+        Assert.True(zones.GetArrayLength() >= 6, "Expected at least 6 shipping zones");
 
         // Verify structure of first zone
         JsonElement first = zones[0];
@@ -48,7 +48,7 @@ public class ShippingTests : IClassFixture<ApiFactory>
     {
         HttpClient client = _factory.CreateClient();
         string json = await client.GetStringAsync("/api/shipping/countries");
-        Assert.Contains("France", json);
+        Assert.DoesNotContain("France", json);
         Assert.Contains("United States", json);
         Assert.Contains("Australia", json);
         Assert.Contains("Japan", json);
@@ -68,10 +68,10 @@ public class ShippingTests : IClassFixture<ApiFactory>
     public async Task GetRate_ByCountryName_Works()
     {
         HttpClient client = _factory.CreateClient();
-        ShippingRateResponse? rate = await client.GetFromJsonAsync<ShippingRateResponse>("/api/shipping/rate?country=France", JsonOptions);
+        ShippingRateResponse? rate = await client.GetFromJsonAsync<ShippingRateResponse>("/api/shipping/rate?country=Canada", JsonOptions);
         Assert.NotNull(rate);
-        Assert.Equal(9.95m, rate.Price);
-        Assert.Equal("europe", rate.Method);
+        Assert.Equal(14.95m, rate.Price);
+        Assert.Equal("international", rate.Method);
     }
 
     [Fact]

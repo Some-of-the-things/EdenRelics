@@ -9,7 +9,7 @@
   color: var(--text-muted);
   margin-bottom: 1rem;
 
-  a { color: #6b4f2a; text-decoration: none; }
+  a { color: #6b4f2a; text-decoration: underline; text-underline-offset: 2px; }
   span { margin: 0 0.35rem; }
 }
 

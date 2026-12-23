@@ -1,4 +1,4 @@
-import { computed } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import {
   patchState,
   signalStore,
@@ -7,6 +7,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { CartItem, Product } from '../models/product.model';
+import { AnalyticsService } from '../services/analytics.service';
 
 interface CartState {
   items: CartItem[];
@@ -26,13 +27,14 @@ export const CartStore = signalStore(
     ),
     isEmpty: computed(() => store.items().length === 0),
   })),
-  withMethods((store) => ({
+  withMethods((store, analytics = inject(AnalyticsService)) => ({
     addToCart(product: Product): void {
       const items = store.items();
       const existing = items.find((i) => i.product.id === product.id);
 
       if (!existing) {
         patchState(store, { items: [...items, { product, quantity: 1 }] });
+        analytics.addToCart(product.id, product.name, product.salePrice ?? product.price);
       }
     },
     removeFromCart(productId: string): void {

@@ -11,16 +11,18 @@
 
     a {
       color: var(--text-muted);
-      text-decoration: none;
-
-      &:hover {
-        text-decoration: underline;
-      }
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
 
     span {
       color: var(--border-dark);
       margin: 0 0.4rem;
+    }
+
+    /* --border-dark is only for the decorative › separators; the page name is real text. */
+    [aria-current='page'] {
+      color: var(--text-primary);
     }
   }
 

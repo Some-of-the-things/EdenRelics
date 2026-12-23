@@ -38,6 +38,7 @@ export interface DesignerProfile {
    * Journal posts to cross-link from this designer hub (and which link back to
    * it). Builds a topic cluster so the hub and the post reinforce each other in
    * search rather than competing. Keep titles in sync with the published post.
+   * Drafts may be listed: the page only shows posts that are published.
    */
   relatedPosts?: RelatedPost[];
 }

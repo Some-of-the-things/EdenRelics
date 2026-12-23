@@ -148,6 +148,7 @@ builder.Services.AddScoped<ICalendarFeedService, CalendarFeedService>();
 builder.Services.AddScoped<ISitemapService, SitemapService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IMerchantFeedService, MerchantFeedService>();
+builder.Services.AddScoped<IFeedImageService, FeedImageService>();
 builder.Services.AddScoped<ISalesLedgerService, SalesLedgerService>();
 builder.Services.AddScoped<IMarketplaceService, MarketplaceService>();
 
@@ -285,6 +286,12 @@ builder.Services.AddScoped<IReviewRequestService, ReviewRequestService>();
 builder.Services.AddScoped<ISignupOfferService, SignupOfferService>();
 builder.Services.AddScoped<IEarlyAccessService, EarlyAccessService>();
 builder.Services.AddScoped<IEmailImageService, EmailImageService>();
+
+// JPEG copies of product images for shopping feeds (Pinterest takes only JPEG/PNG).
+if (runScheduledJobs)
+{
+    builder.Services.AddHostedService<FeedImageBackgroundService>();
+}
 builder.Services.AddScoped<INewsletterTrackingService, NewsletterTrackingService>();
 builder.Services.AddHttpContextAccessor();
 if (runScheduledJobs)

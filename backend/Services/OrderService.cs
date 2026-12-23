@@ -119,6 +119,11 @@ public class OrderService(
             return new CreateOrderResult(null, addressError);
         }
 
+        if (!ShippingZones.DeliversTo(dto.ShippingAddress?.Country))
+        {
+            return new CreateOrderResult(null, "Sorry, we don't currently deliver to that country.");
+        }
+
         // Determine shipping cost based on zone
         decimal shippingCost = ShippingZones.GetShippingCost(
             dto.ShippingMethod, dto.ShippingAddress?.Country);
@@ -295,6 +300,9 @@ public class OrderService(
                             {
                                 beforePayment.Add((product, product.Status));
                                 product.Status = ProductStatus.Sold;
+                                // Same stamp the listing form sets; it drives the "stay live 60 days,
+                                // then redirect" rule for sold pages.
+                                product.SoldAtUtc ??= DateTime.UtcNow;
                                 foreach (ProductListing listing in product.Listings.Where(l => l.Status == "Active"))
                                 {
                                     listing.Status = listing.Platform == "Website" ? "Sold" : "PendingRemoval";

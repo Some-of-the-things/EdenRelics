@@ -150,6 +150,23 @@ public class CaptureServiceTests
     }
 
     [Fact]
+    public async Task RefusesATiffSentAsAJpeg()
+    {
+        (CaptureService svc, ToolDbContext db, _) = Build();
+        Guid id = SeedGarment(db);
+        using Image<SixLabors.ImageSharp.PixelFormats.Rgba32> img = new(2000, 1500);
+        using MemoryStream tiff = new();
+        img.Save(tiff, new SixLabors.ImageSharp.Formats.Tiff.TiffEncoder());
+        tiff.Position = 0;
+
+        CaptureOutcome outcome = await svc.CaptureAsync(
+            id, CaptureSlot.CareLabel, EvidenceType.CareLabel, "f", tiff, "image/jpeg", tiff.Length, true);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal("unreadable", outcome.Rejection!.Code);
+    }
+
+    [Fact]
     public async Task RefusesBytesThatAreNotAnImage()
     {
         (CaptureService svc, ToolDbContext db, _) = Build();

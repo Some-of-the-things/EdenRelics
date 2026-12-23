@@ -48,7 +48,7 @@ public static class ImageUploadHelper
         int[] widths,
         int quality)
     {
-        using Image source = await Image.LoadAsync(fileStream);
+        using Image source = await WebImage.LoadAsync(fileStream);
         source.Mutate(x => x.AutoOrient());
 
         string baseName = Guid.NewGuid().ToString();
@@ -99,7 +99,7 @@ public static class ImageUploadHelper
         await ProcessingGate.WaitAsync();
         try
         {
-            using Image image = await Image.LoadAsync(fileStream);
+            using Image image = await WebImage.LoadAsync(fileStream);
             image.Mutate(x => x.AutoOrient());
 
             if (image.Width > maxWidth || image.Height > maxHeight)

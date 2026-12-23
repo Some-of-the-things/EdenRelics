@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductListComponent } from '../../components/product-list/product-list.component';
 import { ProductStore } from '../../store/product.store';
@@ -126,6 +126,8 @@ export class ShopPageComponent implements OnInit {
     effect(() => {
       this.emitJsonLd(this.view(), this.productStore.filteredProducts());
     });
+    // Re-applied as the catalogue loads, because the number of pages isn't known until then.
+    effect(() => this.applyTags(this.view(), this.pageNumber()));
   }
 
   ngOnInit(): void {
@@ -142,11 +144,8 @@ export class ShopPageComponent implements OnInit {
       this.productStore.setCategory(view.category);
       // Always set, so leaving /shop/sale for another shop view clears it.
       this.productStore.setSaleOnly(view.saleOnly ?? false);
-      this.seo.updateTags({
-        title: view.title,
-        description: view.description,
-        url: view.path,
-      });
+      // Straight away too: analytics reads the title as soon as the navigation ends.
+      this.applyTags(view, 1);
     });
 
     this.route.queryParamMap.subscribe((params) => {
@@ -155,6 +154,19 @@ export class ShopPageComponent implements OnInit {
       const pageParam = params.get('page');
       const page = pageParam ? parseInt(pageParam, 10) : 1;
       this.productStore.setPage(Number.isFinite(page) && page > 0 ? page : 1);
+    });
+  }
+
+  /** The page being shown; an address past the last page shows the last one. */
+  private readonly pageNumber = computed(() =>
+    Math.min(this.productStore.currentPage(), this.productStore.totalPages()));
+
+  /** Later pages carry their own address and title: they hold different pieces, not copies of page 1. */
+  private applyTags(view: ShopView, page: number): void {
+    this.seo.updateTags({
+      title: page > 1 ? `${view.title} – Page ${page}` : view.title,
+      description: view.description,
+      url: page > 1 ? `${view.path}?page=${page}` : view.path,
     });
   }
 

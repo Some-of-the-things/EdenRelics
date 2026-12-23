@@ -2,7 +2,9 @@ import { CardPriceComponent } from '../../components/card-price/card-price.compo
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, PLATFORM_ID, RESPONSE_INIT } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { environment } from '../../../environments/environment';
 import { SeoService } from '../../services/seo.service';
 import { buildFaqPage } from '../../utils/faq-schema';
 import { ProductStore } from '../../store/product.store';
@@ -31,6 +33,7 @@ export class DesignerPageComponent {
   private readonly router = inject(Router);
   private readonly productStore = inject(ProductStore);
   private readonly categories = inject(CategoryService);
+  private readonly http = inject(HttpClient);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   // Present only during server render; null in the browser.
   private readonly responseInit = inject(RESPONSE_INIT, { optional: true });
@@ -66,7 +69,12 @@ export class DesignerPageComponent {
     return this.written()?.identificationHeading || `How to identify authentic ${d?.name ?? ''}`;
   });
 
-  readonly relatedPosts = computed(() => this.written()?.relatedPosts ?? []);
+  /** Slugs of the posts that are live now; empty until the list has loaded, or if it can't be. */
+  private readonly publishedPosts = signal<ReadonlySet<string>>(new Set());
+
+  /** Further reading, leaving out drafts: a link to an unpublished post is a 404. */
+  readonly relatedPosts = computed(() =>
+    (this.written()?.relatedPosts ?? []).filter((p) => this.publishedPosts().has(p.slug)));
 
   readonly products = computed<Product[]>(() => {
     const d = this.designer();
@@ -77,6 +85,7 @@ export class DesignerPageComponent {
 
   constructor() {
     this.categories.load();
+    this.loadPublishedPosts();
     effect(() => {
       // Decide 404/redirect and set SEO only against the live list, not the built-in fallback.
       if (!this.categories.loaded()) {
@@ -91,11 +100,20 @@ export class DesignerPageComponent {
         return;
       }
       const key = `${d.id}:${d.slug}:${d.metaTitle}:${d.metaDescription}`;
-      if (this.seoApplied() === key) {
-        return;
+      if (this.seoApplied() !== key) {
+        this.seoApplied.set(key);
+        this.applyMeta(d);
       }
-      this.seoApplied.set(key);
-      this.applySeo(d);
+      // Separate from the tags above: the pieces can load after the page does.
+      this.applyJsonLd(d, this.products());
+    });
+  }
+
+  private loadPublishedPosts(): void {
+    this.http.get<{ slug: string }[]>(`${environment.apiUrl}/api/blog`).subscribe({
+      next: (posts) => this.publishedPosts.set(new Set(posts.map((p) => p.slug))),
+      // Further reading is optional: show none rather than risk a broken link.
+      error: () => this.publishedPosts.set(new Set()),
     });
   }
 
@@ -121,14 +139,15 @@ export class DesignerPageComponent {
     this.seo.updateTags({ title: 'Designer not found', noIndex: true });
   }
 
-  private applySeo(d: SubCategory): void {
+  private applyMeta(d: SubCategory): void {
     this.seo.updateTags({
       title: d.metaTitle || `Vintage ${d.name}`,
       description: d.metaDescription || d.intro,
       url: `/designers/${d.slug}`,
     });
+  }
 
-    const products = this.categories.productsIn(d, this.productStore.liveProducts());
+  private applyJsonLd(d: SubCategory, products: readonly Product[]): void {
     const pageUrl = `https://edenrelics.co.uk/designers/${d.slug}`;
     // FAQ schema from the visible identification section — the answer text is the
     // same tips shown on the page (Google's requirement for FAQPage).
