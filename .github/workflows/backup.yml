@@ -17,12 +17,16 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+      # R2 only accepts "auto"; without it uploads sometimes fail with InvalidRegionName.
+      AWS_DEFAULT_REGION: auto
     steps:
       - name: Install PostgreSQL client
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 
       - name: Dump database
+        # pipefail: without it a failed pg_dump is hidden by gzip succeeding.
         run: |
+          set -euo pipefail
           TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
           echo "TIMESTAMP=$TIMESTAMP" >> $GITHUB_ENV
           echo "Dumping database at $TIMESTAMP..."
@@ -30,6 +34,15 @@ jobs:
           ls -lh /tmp/edenrelics_*.sql.gz
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Check the dump is complete
+        run: |
+          set -euo pipefail
+          FILE="/tmp/edenrelics_${TIMESTAMP}.sql.gz"
+          gunzip -c "$FILE" | tail -n 20 > /tmp/dump_end.txt
+          grep "PostgreSQL database dump complete" /tmp/dump_end.txt
+          ORDERS=$(gunzip -c "$FILE" | grep -c '^COPY public."Orders" ')
+          echo "Orders table sections found: $ORDERS"
 
       - name: Upload daily backup to R2
         run: |
@@ -45,6 +58,14 @@ jobs:
           else
             echo "Not Sunday (day $DOW), skipping weekly backup."
           fi
+
+      - name: Verify the stored backup
+        # Before pruning, so old copies are only removed once the new one is known to be good.
+        run: |
+          set -euo pipefail
+          aws s3 cp "s3://${R2_BUCKET}/daily/edenrelics_${TIMESTAMP}.sql.gz" /tmp/stored.sql.gz --endpoint-url "$R2_ENDPOINT"
+          cmp "/tmp/edenrelics_${TIMESTAMP}.sql.gz" /tmp/stored.sql.gz
+          echo "Backup verified."
 
       - name: Prune old daily backups (keep 7)
         run: |
@@ -65,8 +86,3 @@ jobs:
               aws s3 rm "s3://${R2_BUCKET}/weekly/${filename}" --endpoint-url "$R2_ENDPOINT"
             fi
           done
-
-      - name: Verify backup exists
-        run: |
-          aws s3 ls "s3://${R2_BUCKET}/daily/edenrelics_${TIMESTAMP}.sql.gz" --endpoint-url "$R2_ENDPOINT"
-          echo "Backup verified."
