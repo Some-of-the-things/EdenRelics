@@ -33,7 +33,7 @@ const TAGS: Record<ShopReview['source'], string> = {
         <span class="review-card__tag" [class.review-card__tag--verified]="r.source === 'verified'">{{ tag() }}</span>
         @if (r.source === 'google' && r.url) {
           <a class="review-card__link" [href]="r.url" target="_blank" rel="noopener noreferrer"
-             [attr.aria-label]="'Read ' + r.name + '’s review on Google (opens in a new tab)'">Read on Google</a>
+             [attr.aria-label]="'Read on Google: ' + r.name + '’s review (opens in a new tab)'">Read on Google</a>
         }
       </figcaption>
       @if (r.reply) {
