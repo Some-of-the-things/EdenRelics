@@ -153,10 +153,10 @@ export class CartComponent implements OnInit {
         return a.name.localeCompare(b.name);
       });
 
-      // Pre-select detected country if supported, otherwise default to GB
-      const supported = this.countries.find((c) => c.code === detectedCountry);
-      this.shipping.country = supported ? detectedCountry : 'GB';
-      this.billing.country = this.shipping.country;
+      // Somewhere we don't deliver is left blank rather than set to the UK, so nobody orders to
+      // a foreign address marked "United Kingdom". A saved address may have loaded first.
+      this.shipping.country = this.deliverable(this.shipping.country || detectedCountry);
+      this.billing.country = this.deliverable(this.billing.country || this.shipping.country);
       this.onCountryChange();
     });
 
@@ -174,7 +174,7 @@ export class CartComponent implements OnInit {
               city: profile.deliveryAddress.city ?? '',
               county: profile.deliveryAddress.county ?? '',
               postcode: profile.deliveryAddress.postcode ?? '',
-              country: profile.deliveryAddress.country || 'GB',
+              country: this.deliverable(profile.deliveryAddress.country || 'GB'),
             };
             this.onCountryChange();
           }
@@ -186,7 +186,7 @@ export class CartComponent implements OnInit {
               city: profile.billingAddress.city ?? '',
               county: profile.billingAddress.county ?? '',
               postcode: profile.billingAddress.postcode ?? '',
-              country: profile.billingAddress.country || 'GB',
+              country: this.deliverable(profile.billingAddress.country || 'GB'),
             };
           }
         },
@@ -194,8 +194,17 @@ export class CartComponent implements OnInit {
     }
   }
 
+  /** The country if we deliver there, else blank. Passed through until the list has loaded. */
+  private deliverable(code: string): string {
+    return this.countries.length === 0 || this.countries.some((c) => c.code === code) ? code : '';
+  }
+
   onCountryChange(): void {
     const country = this.shipping.country;
+    if (!country) {
+      this.shippingOptions = [];
+      return;
+    }
     if (country === 'GB') {
       this.shippingOptions = [
         {
@@ -217,6 +226,9 @@ export class CartComponent implements OnInit {
     } else {
       this.shippingService.getRate(country).subscribe({
         next: (rate) => {
+          if (this.shipping.country !== country) {
+            return; // The country changed while this was loading.
+          }
           this.shippingOptions = [
             {
               value: rate.method,
@@ -228,6 +240,9 @@ export class CartComponent implements OnInit {
           this.shippingMethod = rate.method;
         },
         error: () => {
+          if (this.shipping.country !== country) {
+            return;
+          }
           this.shippingOptions = [
             {
               value: 'international',
@@ -294,7 +309,7 @@ export class CartComponent implements OnInit {
             this.error.set('Your code was removed: ' + message);
             return;
           }
-          this.error.set('Checkout failed. Please try again.');
+          this.error.set(typeof message === 'string' && /deliver to/i.test(message) ? message : 'Checkout failed. Please try again.');
         },
       });
   }

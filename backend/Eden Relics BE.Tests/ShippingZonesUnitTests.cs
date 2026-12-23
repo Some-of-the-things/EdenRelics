@@ -16,16 +16,26 @@ public class ShippingZonesUnitTests
         Assert.Equal(6.95m, ShippingZones.GetShippingCost("express", null));
     }
 
-    [Fact]
-    public void GetShippingCost_France_ReturnsEuropeRate()
+    [Theory]
+    [InlineData("GB", true)]
+    [InlineData("united kingdom", true)]
+    [InlineData(" us ", true)]
+    [InlineData("DE", false)]
+    [InlineData("France", false)]
+    [InlineData("BG", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void DeliversTo_OnlyListedCountries(string? country, bool expected)
     {
-        Assert.Equal(9.95m, ShippingZones.GetShippingCost("international", "France"));
+        Assert.Equal(expected, ShippingZones.DeliversTo(country));
     }
 
     [Fact]
-    public void GetShippingCost_ByCode_FR_ReturnsEuropeRate()
+    public void NoEuCountryIsListed()
     {
-        Assert.Equal(9.95m, ShippingZones.GetShippingCost("international", "FR"));
+        string[] eu = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
+            "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
+        Assert.DoesNotContain(ShippingZones.All.SelectMany(z => z.Countries), c => eu.Contains(c.Code));
     }
 
     [Fact]
@@ -73,7 +83,7 @@ public class ShippingZonesUnitTests
     [Fact]
     public void GetShippingCost_CaseInsensitive()
     {
-        Assert.Equal(9.95m, ShippingZones.GetShippingCost("international", "fr"));
+        Assert.Equal(16.95m, ShippingZones.GetShippingCost("international", "au"));
         Assert.Equal(14.95m, ShippingZones.GetShippingCost("international", "united states"));
     }
 

@@ -119,6 +119,11 @@ public class OrderService(
             return new CreateOrderResult(null, addressError);
         }
 
+        if (!ShippingZones.DeliversTo(dto.ShippingAddress?.Country))
+        {
+            return new CreateOrderResult(null, "Sorry, we don't currently deliver to that country.");
+        }
+
         // Determine shipping cost based on zone
         decimal shippingCost = ShippingZones.GetShippingCost(
             dto.ShippingMethod, dto.ShippingAddress?.Country);

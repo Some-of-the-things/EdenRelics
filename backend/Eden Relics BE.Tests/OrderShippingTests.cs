@@ -20,38 +20,30 @@ public class OrderShippingTests : IClassFixture<ApiFactory>
         _factory = factory;
     }
 
-    [Fact]
-    public async Task ShippingRate_Europe_MatchesZoneConfig()
+    [Theory]
+    [InlineData("DE", "europe")]
+    [InlineData("France", "international")]
+    [InlineData("IE", "standard")] // the UK's free method must not get round it
+    [InlineData("CH", "europe")]
+    [InlineData("", "standard")]
+    public async Task Create_ToACountryWeDontDeliverTo_IsRefused(string country, string shippingMethod)
     {
         HttpClient client = _factory.CreateClient();
 
-        // Verify Europe zone pricing via shipping API
-        RateResponse? rate = await client.GetFromJsonAsync<RateResponse>("/api/shipping/rate?country=DE", JsonOptions);
-        Assert.NotNull(rate);
-        Assert.Equal(9.95m, rate.Price);
-        Assert.Equal("europe", rate.Zone);
-    }
-
-    [Fact]
-    public async Task ShippingRate_AllEuropeCountries_SamePrice()
-    {
-        HttpClient client = _factory.CreateClient();
-        string[] euCountries = ["FR", "DE", "NL", "BE", "ES", "PT", "IT", "AT", "SE", "DK", "NO", "FI", "PL", "CZ", "GR", "HR", "HU", "RO", "LU", "IE", "CH"];
-
-        foreach (string code in euCountries)
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/orders", new
         {
-            RateResponse? rate = await client.GetFromJsonAsync<RateResponse>($"/api/shipping/rate?country={code}", JsonOptions);
-            Assert.NotNull(rate);
-            if (code == "CH")
-            {
-                // Switzerland is in Europe zone
-                Assert.Equal(9.95m, rate.Price);
-            }
-            else
-            {
-                Assert.Equal(9.95m, rate.Price);
-            }
+            items = new[] { new { productId = SeededProductId, quantity = 1 } },
+            guestEmail = "eu@test.com",
+            shippingAddress = new { fullName = "Ann Buyer", addressLine1 = "1 High Street", city = "Town", postcode = "10115", country },
+            shippingMethod
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        if (country != "")
+        {
+            Assert.Contains("deliver to that country", await response.Content.ReadAsStringAsync());
         }
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/shipping/rate?country={country}")).StatusCode);
     }
 
     [Fact]
@@ -75,8 +67,8 @@ public class OrderShippingTests : IClassFixture<ApiFactory>
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/orders", new
         {
             items = new[] { new { productId = SeededProductId, quantity = 1 } },
-            shippingAddress = new { addressLine1 = "1 Rue de Rivoli", city = "Paris", postcode = "75001", country = "FR" },
-            shippingMethod = "europe"
+            shippingAddress = new { addressLine1 = "1 High Street", city = "Leeds", postcode = "LS1 1AA", country = "GB" },
+            shippingMethod = "standard"
         });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
