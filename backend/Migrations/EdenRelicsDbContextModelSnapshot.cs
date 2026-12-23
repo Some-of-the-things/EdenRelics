@@ -2536,6 +2536,28 @@ namespace Eden_Relics_BE.Migrations
                     b.ToTable("SeoHealthSnapshots");
                 });
 
+            modelBuilder.Entity("Eden_Relics_BE.Data.Entities.SharedStateEntry", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.ToTable("SharedState");
+                });
+
             modelBuilder.Entity("Eden_Relics_BE.Data.Entities.SiteBranding", b =>
                 {
                     b.Property<Guid>("Id")

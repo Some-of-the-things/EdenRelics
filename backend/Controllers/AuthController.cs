@@ -126,7 +126,7 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Invalid MFA session." });
         }
 
-        if (!_mfaAttempts.TryBegin(user.Id))
+        if (!await _mfaAttempts.TryBeginAsync(user.Id))
         {
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = MfaAttemptLimiter.LockedMessage });
         }
@@ -138,7 +138,7 @@ public class AuthController : ControllerBase
         {
             return BadRequest(new { message = "Invalid code. Please try again." });
         }
-        _mfaAttempts.Succeeded(user.Id);
+        await _mfaAttempts.SucceededAsync(user.Id);
 
         string token = GenerateToken(user);
         return Ok(new AuthResponseDto(token, ToDto(user)));

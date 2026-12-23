@@ -211,7 +211,7 @@ public class AccountController : ControllerBase
         }
 
         // Shares the sign-in limit: otherwise a stolen session could guess its way to turning this off.
-        if (!_mfaAttempts.TryBegin(user.Id))
+        if (!await _mfaAttempts.TryBeginAsync(user.Id))
         {
             return StatusCode(StatusCodes.Status429TooManyRequests, new { message = MfaAttemptLimiter.LockedMessage });
         }
@@ -223,7 +223,7 @@ public class AccountController : ControllerBase
         {
             return BadRequest(new { message = "Invalid code." });
         }
-        _mfaAttempts.Succeeded(user.Id);
+        await _mfaAttempts.SucceededAsync(user.Id);
 
         user.MfaEnabled = false;
         user.MfaSecret = null;

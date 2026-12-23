@@ -4,7 +4,6 @@ using Eden_Relics_BE.Repositories;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
 
 namespace Eden_Relics_BE.Services;
 
@@ -12,7 +11,7 @@ public class PasskeyService(
     IFido2 fido2,
     IRepository<User> users,
     IRepository<UserCredential> credentials,
-    IDistributedCache cache,
+    ISharedStateStore state,
     JwtTokenService tokenService) : IPasskeyService
 {
     // --- Registration ---
@@ -54,8 +53,7 @@ public class PasskeyService(
             });
 
         string optionsJson = options.ToJson();
-        await cache.SetStringAsync($"fido2_reg_{user.Id}", optionsJson,
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5) });
+        await state.SetAsync($"fido2_reg_{user.Id}", optionsJson, TimeSpan.FromMinutes(5));
 
         return optionsJson;
     }
@@ -68,7 +66,7 @@ public class PasskeyService(
             return PasskeyRegisterOutcome.Unauthorized;
         }
 
-        string? optionsJson = await cache.GetStringAsync($"fido2_reg_{user.Id}");
+        string? optionsJson = await state.GetAsync($"fido2_reg_{user.Id}");
         if (optionsJson is null)
         {
             return PasskeyRegisterOutcome.SessionExpired;
@@ -101,7 +99,7 @@ public class PasskeyService(
         };
 
         await credentials.AddAsync(credential);
-        await cache.RemoveAsync($"fido2_reg_{user.Id}");
+        await state.RemoveAsync($"fido2_reg_{user.Id}");
 
         return PasskeyRegisterOutcome.Success;
     }
@@ -136,15 +134,14 @@ public class PasskeyService(
 
         string optionsJson = options.ToJson();
         string sessionId = Guid.NewGuid().ToString();
-        await cache.SetStringAsync($"fido2_auth_{sessionId}", optionsJson,
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5) });
+        await state.SetAsync($"fido2_auth_{sessionId}", optionsJson, TimeSpan.FromMinutes(5));
 
         return new PasskeyLoginOptionsResult(sessionId, optionsJson);
     }
 
     public async Task<PasskeyLoginResult> LoginAsync(PasskeyLoginDto dto)
     {
-        string? optionsJson = await cache.GetStringAsync($"fido2_auth_{dto.SessionId}");
+        string? optionsJson = await state.GetAsync($"fido2_auth_{dto.SessionId}");
         if (optionsJson is null)
         {
             return new PasskeyLoginResult(PasskeyLoginOutcome.SessionExpired, null, null);
@@ -178,7 +175,7 @@ public class PasskeyService(
 
         storedCred.SignatureCounter = result.SignCount;
         await credentials.UpdateAsync(storedCred);
-        await cache.RemoveAsync($"fido2_auth_{dto.SessionId}");
+        await state.RemoveAsync($"fido2_auth_{dto.SessionId}");
 
         User? user = await users.GetByIdAsync(storedCred.UserId);
         if (user is null)
