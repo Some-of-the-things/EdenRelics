@@ -2,7 +2,9 @@
 
 ## How It Works
 
-A GitHub Actions workflow runs daily at 03:00 UTC, dumping the Fly Postgres database and uploading it to a dedicated Cloudflare R2 bucket.
+A GitHub Actions workflow runs daily at 03:00 UTC, dumping the Fly Postgres database, encrypting it (GPG, AES-256) and uploading it to a dedicated Cloudflare R2 bucket. Each run downloads the stored copy, decrypts it and compares it with the original before old backups are pruned.
+
+The backup covers the database only. Product photos are in a separate R2 bucket.
 
 **Retention:**
 - 7 daily backups
@@ -23,19 +25,7 @@ In Cloudflare R2 > Manage R2 API Tokens, create a token with **Object Read & Wri
 
 ### 3. Get the database connection string
 
-```bash
-fly postgres connect -a eden-relics-db
-# Then note the internal connection string, or use:
-fly secrets list -a eden-relics-api | grep DATABASE
-```
-
-The DATABASE_URL is the connection string your app uses. For the backup job running from GitHub Actions (outside Fly's network), you need the **public** connection string. Get it with:
-
-```bash
-fly postgres attach eden-relics-db -a eden-relics-api --variable DATABASE_URL
-```
-
-Or construct it: `postgres://user:password@eden-relics-db.fly.dev:5432/edenrelics?sslmode=require`
+Use the same `DATABASE_URL` as the API. The database has **no public address**: the workflow opens a tunnel with `flyctl proxy` and swaps the host for `localhost`, so only the login and database name in the URL matter.
 
 ### 4. Add GitHub secrets
 
@@ -43,7 +33,9 @@ Go to your repo Settings > Secrets and variables > Actions, and add:
 
 | Secret | Value |
 |--------|-------|
-| `DATABASE_URL` | Postgres connection string (public, with sslmode=require) |
+| `DATABASE_URL` | Same connection string as the API |
+| `FLY_API_TOKEN` | Fly token that can reach `eden-relics-db` |
+| `BACKUP_PASSPHRASE` | Encrypts the backups. **Also keep it in the password manager: if it is lost, the backups can't be opened** |
 | `R2_ENDPOINT` | `https://<accountId>.r2.cloudflarestorage.com` |
 | `R2_BACKUP_ACCESS_KEY_ID` | R2 API token access key |
 | `R2_BACKUP_SECRET_ACCESS_KEY` | R2 API token secret key |
@@ -51,7 +43,7 @@ Go to your repo Settings > Secrets and variables > Actions, and add:
 
 ### 5. Test manually
 
-Go to Actions > Daily Database Backup > Run workflow. Check that it completes successfully.
+Go to Actions > Daily Database Backup > Run workflow. Check that it completes successfully **and that the stored file is several MB**, not a few bytes.
 
 ## Restore
 
@@ -63,33 +55,36 @@ aws s3 ls s3://eden-relics-backups/daily/ \
   --endpoint-url https://<accountId>.r2.cloudflarestorage.com
 
 # Download the latest
-aws s3 cp s3://eden-relics-backups/daily/edenrelics_YYYYMMDD_HHMMSS.sql.gz . \
+aws s3 cp s3://eden-relics-backups/daily/edenrelics_YYYYMMDD_HHMMSS.sql.gz.gpg . \
   --endpoint-url https://<accountId>.r2.cloudflarestorage.com
 ```
 
-### Restore to Fly Postgres
+The file can also be downloaded from the Cloudflare dashboard (R2 > the backups bucket > `daily`).
+
+### Decrypt it
+
+Asks for the passphrase from the password manager. Backups up to 23 December 2026 end in `.sql.gz` and aren't encrypted, so skip this step for those.
 
 ```bash
-# Connect to the Fly Postgres app and restore
-gunzip -c edenrelics_YYYYMMDD_HHMMSS.sql.gz | \
-  fly postgres connect -a eden-relics-db --database edenrelics
-
-# Or restore via psql directly
-gunzip -c edenrelics_YYYYMMDD_HHMMSS.sql.gz | \
-  psql "postgres://user:password@eden-relics-db.fly.dev:5432/edenrelics?sslmode=require"
+gpg --output edenrelics.sql.gz --decrypt edenrelics_YYYYMMDD_HHMMSS.sql.gz.gpg
 ```
 
 ### Restore to a fresh database
 
+The backup creates every table itself, so restore into an **empty** database, never over the live one.
+
 ```bash
-# Create a new Fly Postgres cluster
+# Create a new Fly Postgres cluster and note the login it prints
 fly postgres create --name eden-relics-db-recovery --region ams
 
-# Restore the backup
-gunzip -c edenrelics_YYYYMMDD_HHMMSS.sql.gz | \
-  fly postgres connect -a eden-relics-db-recovery --database edenrelics
+# Open a tunnel to it and leave it running in another terminal
+fly proxy 15432:5432 -a eden-relics-db-recovery
 
-# Point the app to the new database
+# Create the empty database, then restore (restore.sh decrypts .gpg files itself)
+psql "postgres://postgres:PASSWORD@localhost:15432/postgres?sslmode=disable" -c 'CREATE DATABASE eden_relics_api'
+./restore.sh edenrelics_YYYYMMDD_HHMMSS.sql.gz.gpg "postgres://postgres:PASSWORD@localhost:15432/eden_relics_api?sslmode=disable"
+
+# Point the app at the new database
 fly secrets set DATABASE_URL="..." -a eden-relics-api
 ```
 
