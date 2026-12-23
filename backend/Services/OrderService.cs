@@ -295,6 +295,9 @@ public class OrderService(
                             {
                                 beforePayment.Add((product, product.Status));
                                 product.Status = ProductStatus.Sold;
+                                // Same stamp the listing form sets; it drives the "stay live 60 days,
+                                // then redirect" rule for sold pages.
+                                product.SoldAtUtc ??= DateTime.UtcNow;
                                 foreach (ProductListing listing in product.Listings.Where(l => l.Status == "Active"))
                                 {
                                     listing.Status = listing.Platform == "Website" ? "Sold" : "PendingRemoval";

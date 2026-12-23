@@ -106,6 +106,9 @@ public class StripeWebhookTests : IClassFixture<ApiFactory>
         Assert.Equal("Paid", order.Status);
         Assert.Equal("Ann Buyer", order.ShipName);
         Assert.Equal(ProductStatus.Sold, product.Status);
+        // Website sales get a sold date like hand-marked ones (missing on the first real order).
+        Assert.NotNull(product.SoldAtUtc);
+        Assert.InRange(product.SoldAtUtc!.Value, DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(1));
     }
 
     [Fact]
