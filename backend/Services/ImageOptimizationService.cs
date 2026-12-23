@@ -59,7 +59,8 @@ public class ImageOptimizationService(
                     continue;
                 }
 
-                using Image image = await Image.LoadAsync(filePath);
+                await using FileStream file = File.OpenRead(filePath);
+                using Image image = await WebImage.LoadAsync(file);
                 image.Mutate(x => x.AutoOrient());
 
                 if (image.Width > MaxWidth || image.Height > MaxHeight)
@@ -168,7 +169,7 @@ public class ImageOptimizationService(
                 try
                 {
                     await using Stream sourceStream = await http.GetStreamAsync(legacyUrl);
-                    using Image source = await Image.LoadAsync(sourceStream);
+                    using Image source = await WebImage.LoadAsync(sourceStream);
                     source.Mutate(x => x.AutoOrient());
 
                     int largest = ImageUploadHelper.DefaultVariantWidths.Max();

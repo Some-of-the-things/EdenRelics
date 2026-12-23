@@ -108,7 +108,7 @@ public sealed class CaptureService(ToolDbContext db, IImageStore images) : ICapt
         await ProcessingGate.WaitAsync(ct);
         try
         {
-            using Image image = await Image.LoadAsync(buffer, ct);
+            using Image image = await WebImage.LoadAsync(buffer, ct);
             // Before AutoOrient: it rewrites the EXIF orientation tag, and there is no reason to
             // read metadata from an image we have already started mutating.
             photographedAt = ReadPhotographedAt(image);

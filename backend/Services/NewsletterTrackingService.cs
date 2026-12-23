@@ -57,7 +57,7 @@ public class EmailImageService(ImageStorageService storage, IHttpClientFactory h
         try
         {
             await using Stream source = await response.Content.ReadAsStreamAsync(ct);
-            using Image image = await Image.LoadAsync(source, ct);
+            using Image image = await WebImage.LoadAsync(source, ct);
             if (image.Width > Width)
             {
                 image.Mutate(x => x.Resize(new ResizeOptions { Size = new Size(Width, 0), Mode = ResizeMode.Max }));

@@ -702,6 +702,10 @@ public class ProductsController : ControllerBase
                 ImageUploadHelper.DefaultVariantWidths, quality: 75);
             return Ok(new { imageUrl });
         }
+        catch (SixLabors.ImageSharp.UnknownImageFormatException)
+        {
+            return BadRequest(new { error = "That file isn't a JPG, PNG, WebP or GIF photo, whatever its name says." });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to upload product image (file: {FileName}, size: {Size})", file.FileName, file.Length);
