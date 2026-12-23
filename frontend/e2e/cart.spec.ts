@@ -53,4 +53,32 @@ test.describe('Cart', () => {
     await expect(page.getByRole('heading', { name: 'Shipping Address' })).toBeVisible();
     await expect(page.locator('.checkout').getByRole('heading', { name: 'Contact' })).toBeVisible();
   });
+
+  // Dress names stay on one line in the order summary, so a long one must be cut short
+  // rather than push the form off the side of the screen.
+  for (const width of [320, 390, 768, 1280]) {
+    test(`checkout fits a ${width}px wide screen`, async ({ page }) => {
+      const longName = '1970s Paganne by Gene Berk Qiana Placement Print Midi Dress with Long Sleeves — Red & Chocolate';
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/shop');
+      await expect(page.locator('.product-card').first()).toBeVisible({ timeout: 10_000 });
+      await page.locator('.product-card__add-btn').first().click();
+      // A direct load would empty the cart, and on phones the header link is inside the menu.
+      await page.locator('a[href="/cart"]').first().dispatchEvent('click');
+      await expect(page).toHaveURL(/\/cart/);
+      await page.locator('.cart__checkout-btn').click();
+      await expect(page.locator('.checkout')).toBeVisible({ timeout: 5_000 });
+      await page.locator('.checkout__summary-item span').first().evaluate((el, name) => { el.textContent = name; }, longName);
+
+      const layout = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth,
+        screen: document.documentElement.clientWidth,
+        outside: [...document.querySelectorAll('.checkout input, .checkout select, .checkout button, .checkout__sidebar')]
+          .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth)
+          .map((el) => el.getAttribute('name') ?? el.className),
+      }));
+      expect(layout.outside).toEqual([]);
+      expect(layout.page).toBeLessThanOrEqual(layout.screen);
+    });
+  }
 });
