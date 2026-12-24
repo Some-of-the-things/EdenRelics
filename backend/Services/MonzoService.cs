@@ -3,7 +3,6 @@ using Eden_Relics_BE.Data.Entities;
 using Eden_Relics_BE.DTOs;
 using Eden_Relics_BE.Repositories;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
 
 namespace Eden_Relics_BE.Services;
 
@@ -14,7 +13,7 @@ public class MonzoService(
     MonzoApiClient api,
     IRepository<MonzoToken> tokens,
     IRepository<MonzoTransaction> transactions,
-    IDistributedCache cache,
+    ISharedStateStore sharedState,
     ILogger<MonzoService> logger) : IMonzoService
 {
     private const string OAuthStateKeyPrefix = "monzo_oauth_state:";
@@ -45,10 +44,7 @@ public class MonzoService(
         string state = Guid.NewGuid().ToString("N");
         // Remember the state we issued so the callback can confirm it's one we started
         // (CSRF protection for the OAuth round-trip).
-        await cache.SetStringAsync(
-            OAuthStateKeyPrefix + state,
-            "1",
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });
+        await sharedState.SetAsync(OAuthStateKeyPrefix + state, "1", TimeSpan.FromMinutes(10));
 
         string url = api.GetAuthorizeUrl(state);
         return new MonzoConnectResult(MonzoConnectOutcome.Success, url, state);
@@ -63,11 +59,11 @@ public class MonzoService(
 
         // Confirm the state matches one we issued (and consume it) before exchanging the code.
         string stateKey = OAuthStateKeyPrefix + dto.State;
-        if (string.IsNullOrEmpty(dto.State) || await cache.GetStringAsync(stateKey) is null)
+        if (string.IsNullOrEmpty(dto.State) || await sharedState.GetAsync(stateKey) is null)
         {
             return new MonzoCallbackResult(MonzoCallbackOutcome.InvalidState, null);
         }
-        await cache.RemoveAsync(stateKey);
+        await sharedState.RemoveAsync(stateKey);
 
         (MonzoTokenResponse? tokenResponse, string? exchangeError) = await api.ExchangeCodeAsync(dto.Code);
         if (tokenResponse is null)

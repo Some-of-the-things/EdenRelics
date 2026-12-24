@@ -199,6 +199,8 @@ builder.Services.AddSingleton<ImageStorageService>();
 
 // Cart interest tracking
 builder.Services.AddSingleton<CartInterestService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ISharedStateStore, DatabaseSharedStateStore>();
 builder.Services.AddSingleton<MfaAttemptLimiter>();
 builder.Services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
 
@@ -328,7 +330,6 @@ builder.Services.AddFido2(options =>
     options.Origins = builder.Configuration.GetSection("Fido2:Origins").Get<HashSet<string>>()
         ?? ["http://localhost:4200", "http://localhost:4000"];
 });
-builder.Services.AddDistributedMemoryCache();
 
 // JWT Authentication
 string jwtKey = builder.Configuration["Jwt:Key"]!;

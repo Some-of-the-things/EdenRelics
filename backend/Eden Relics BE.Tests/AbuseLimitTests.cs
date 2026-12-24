@@ -34,8 +34,8 @@ public class AbuseLimitTests : IClassFixture<ApiFactory>
             }));
             b.ConfigureServices(s =>
             {
-                s.RemoveAll<MfaAttemptLimiter>();
-                s.AddSingleton(new MfaAttemptLimiter(_clock));
+                s.RemoveAll<ISharedStateStore>();
+                s.AddSingleton<ISharedStateStore>(new InMemorySharedStateStore(_clock));
                 s.RemoveAll<IGoogleTokenVerifier>();
                 s.AddSingleton<IGoogleTokenVerifier>(_google);
             });
@@ -131,16 +131,6 @@ public class AbuseLimitTests : IClassFixture<ApiFactory>
             }
             Assert.Equal(HttpStatusCode.OK, await SignInWithCode(email, RightCode(secret)));
         }
-    }
-
-    [Fact]
-    public void SimultaneousGuesses_CannotPassTheLimit()
-    {
-        MfaAttemptLimiter limiter = new();
-        Guid user = Guid.NewGuid();
-        int allowed = 0;
-        Parallel.For(0, 200, _ => { if (limiter.TryBegin(user)) { Interlocked.Increment(ref allowed); } });
-        Assert.Equal(MfaAttemptLimiter.MaxFailures, allowed);
     }
 
     private Task<HttpResponseMessage> GoogleSignIn(string name) =>

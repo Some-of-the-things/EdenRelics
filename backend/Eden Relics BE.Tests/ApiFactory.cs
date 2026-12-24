@@ -60,6 +60,10 @@ public class ApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<EdenRelicsDbContext>(options =>
                 options.UseInMemoryDatabase(_dbName));
 
+            // The real store is raw PostgreSQL; SharedStateTests covers it.
+            services.RemoveAll<ISharedStateStore>();
+            services.AddSingleton<ISharedStateStore>(new InMemorySharedStateStore(TimeProvider.System));
+
             // Replace email service with no-op
             ServiceDescriptor? emailDescriptor = services.SingleOrDefault(
                 d => d.ServiceType == typeof(IEmailService));
@@ -87,6 +91,41 @@ public class ApiFactory : WebApplicationFactory<Program>
             services.RemoveAll(typeof(Microsoft.Extensions.Hosting.IHostedService));
 
         });
+    }
+}
+
+public class InMemorySharedStateStore(TimeProvider clock) : ISharedStateStore
+{
+    private readonly Dictionary<string, (string? Value, int Count, DateTimeOffset Expires)> _entries = [];
+    private readonly Lock _lock = new();
+
+    public Task SetAsync(string key, string value, TimeSpan lifetime)
+    {
+        lock (_lock) { _entries[key] = (value, 0, clock.GetUtcNow() + lifetime); }
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> GetAsync(string key)
+    {
+        lock (_lock) { return Task.FromResult(_entries.TryGetValue(key, out var e) && e.Expires > clock.GetUtcNow() ? e.Value : null); }
+    }
+
+    public Task RemoveAsync(string key)
+    {
+        lock (_lock) { _entries.Remove(key); }
+        return Task.CompletedTask;
+    }
+
+    public Task<int> IncrementAsync(string key, TimeSpan window)
+    {
+        lock (_lock)
+        {
+            DateTimeOffset now = clock.GetUtcNow();
+            (string? Value, int Count, DateTimeOffset Expires) e =
+                _entries.TryGetValue(key, out var found) && found.Expires > now ? found : (null, 0, now + window);
+            _entries[key] = (e.Value, e.Count + 1, e.Expires);
+            return Task.FromResult(e.Count + 1);
+        }
     }
 }
 

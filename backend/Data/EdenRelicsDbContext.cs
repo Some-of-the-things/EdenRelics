@@ -63,6 +63,7 @@ public class EdenRelicsDbContext : DbContext
     public DbSet<NewsletterDelivery> NewsletterDeliveries => Set<NewsletterDelivery>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
+    public DbSet<SharedStateEntry> SharedState => Set<SharedStateEntry>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -250,6 +251,13 @@ public class EdenRelicsDbContext : DbContext
             entity.Property(c => c.MinOrder).HasPrecision(10, 2);
             entity.HasIndex(c => c.Code).IsUnique();
             entity.HasIndex(c => c.Email);
+        });
+
+        modelBuilder.Entity<SharedStateEntry>(entity =>
+        {
+            entity.HasKey(e => e.Key);
+            entity.Property(e => e.Key).HasMaxLength(128);
+            entity.HasIndex(e => e.ExpiresAtUtc);
         });
 
         modelBuilder.Entity<AppSetting>(entity =>
