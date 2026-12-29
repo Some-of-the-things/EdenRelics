@@ -1,4 +1,7 @@
 using System.Net.Http.Json;
+using System.Text.Json;
+using Eden_Relics_BE.Data;
+using Microsoft.Extensions.DependencyInjection;
 using static Eden_Relics_BE.Tests.Helpers;
 
 namespace Eden_Relics_BE.Tests;
@@ -141,6 +144,78 @@ public class MarkSoldLedgerTests : IClassFixture<ApiFactory>
         TransactionResponse sale = Assert.Single(await RowsFor(client, id), t => t.Category == "Sales");
         Assert.Equal(55.00m, sale.Amount);
         Assert.Null(sale.Platform);
+    }
+
+    private async Task<DateTime?> SoldAt(Guid id)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<EdenRelicsDbContext>().Products.FindAsync(id))!.SoldAtUtc;
+    }
+
+    private static string Day(int daysAgo) => DateTime.UtcNow.AddDays(-daysAgo).ToString("yyyy-MM-dd");
+
+    [Fact]
+    public async Task ASaleDate_IsSavedShownAndUsedInFinance()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, "saledate-set@test.com");
+        Guid id = await CreateProduct(client, "Sold last week", 40.00m);
+
+        HttpResponseMessage response = await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold", soldAtUtc = Day(7) });
+        response.EnsureSuccessStatusCode();
+
+        Assert.StartsWith(Day(7), (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("soldAtUtc").GetString());
+        Assert.Equal(DateTime.UtcNow.Date.AddDays(-7), await SoldAt(id));
+        Assert.Equal(DateTime.UtcNow.Date.AddDays(-7), Assert.Single(await RowsFor(client, id), t => t.Category == "Sales").Date);
+    }
+
+    [Fact]
+    public async Task CorrectingTheSaleDate_MovesTheSaleAndItsCostTogether()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, "saledate-correct@test.com");
+        Guid id = await CreateProduct(client, "Wrong day dress", 40.00m);
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold", costPrice = 10.00m })).EnsureSuccessStatusCode();
+        (await client.PostAsync("/api/finance/backfill-sales", null)).EnsureSuccessStatusCode();
+
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { soldAtUtc = Day(40), salePrice = 35.00m })).EnsureSuccessStatusCode();
+
+        DateTime expected = DateTime.UtcNow.Date.AddDays(-40);
+        TransactionResponse sale = Assert.Single(await RowsFor(client, id), t => t.Category == "Sales");
+        Assert.Equal(expected, sale.Date);
+        Assert.Equal(35.00m, sale.Amount);
+        List<TransactionResponse>? all = await client.GetFromJsonAsync<List<TransactionResponse>>("/api/finance", JsonOptions);
+        Assert.Equal(expected, Assert.Single(all!, t => t.Reference == $"cogs:{id}").Date);
+    }
+
+    [Fact]
+    public async Task SavingWithTheSameOrNoSaleDate_KeepsTheRecordedTime()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, "saledate-same@test.com");
+        Guid id = await CreateProduct(client, "Unrelated edit dress", 40.00m);
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold" })).EnsureSuccessStatusCode();
+        DateTime? before = await SoldAt(id);
+        Assert.InRange(before!.Value, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
+
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold", soldAtUtc = before.Value.ToString("yyyy-MM-dd"), supplier = "X" })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold", supplier = "Y" })).EnsureSuccessStatusCode();
+        Assert.Equal(before, await SoldAt(id));
+    }
+
+    [Fact]
+    public async Task ASaleDate_InTheFutureIsRefused_AndIgnoredOnAPieceThatIsNotSold()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAdmin(client, _factory, "saledate-future@test.com");
+        Guid id = await CreateProduct(client, "Future dress", 40.00m);
+
+        HttpResponseMessage refused = await client.PutAsJsonAsync($"/api/products/{id}", new { status = "sold", soldAtUtc = Day(-2) });
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Empty(await RowsFor(client, id));
+
+        (await client.PutAsJsonAsync($"/api/products/{id}", new { status = "live", soldAtUtc = Day(3) })).EnsureSuccessStatusCode();
+        Assert.Null(await SoldAt(id));
     }
 
     [Fact]

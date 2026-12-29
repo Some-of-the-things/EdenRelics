@@ -2306,6 +2306,7 @@ export class AdminPageComponent implements OnInit {
       // datetime (e.g. 2026-05-21T00:00:00Z), which the input can't display and
       // silently blanks. Slice to the date part so the saved value shows on edit.
       stockPurchaseDate: product.stockPurchaseDate ? product.stockPurchaseDate.slice(0, 10) : null,
+      soldAtUtc: product.soldAtUtc ? product.soldAtUtc.slice(0, 10) : null,
       supplier: product.supplier ?? '',
       era: product.era,
       category: product.category,
@@ -2422,7 +2423,25 @@ export class AdminPageComponent implements OnInit {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  /** Today as a date-input value, in the admin's own time zone. */
+  today(): string {
+    return this.toLocalInput(new Date().toISOString()).slice(0, 10);
+  }
+
+  /** Choosing Sold suggests today, which can then be changed to the day it really sold. */
+  onStatusChange(status: string): void {
+    if (status === 'sold' && !this.form.soldAtUtc) {
+      this.form.soldAtUtc = this.today();
+    }
+  }
+
   save(): void {
+    // A cleared date input gives '', which the API can't read as a date.
+    this.form.soldAtUtc = (this.form.status === 'sold' && this.form.soldAtUtc) || null;
+    if (this.form.soldAtUtc && this.form.soldAtUtc > this.today()) {
+      alert("The sale date can't be in the future.");
+      return;
+    }
     if (this.form.earlyAccess) {
       const when = new Date(this.earlyAccessLocal);
       if (!this.earlyAccessLocal || Number.isNaN(when.getTime()) || when.getTime() <= Date.now() + 60_000) {
@@ -2477,6 +2496,7 @@ export class AdminPageComponent implements OnInit {
       salePrice: null,
       costPrice: 0,
       stockPurchaseDate: null,
+      soldAtUtc: null,
       supplier: '',
       era: '',
       category: '70s',

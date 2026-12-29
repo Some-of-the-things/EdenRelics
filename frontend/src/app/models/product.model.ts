@@ -31,6 +31,8 @@ export interface Product {
   discountPercent?: number;
   costPrice?: number;
   stockPurchaseDate?: string | null;
+  /** Admin only: when the piece sold. The form sends just the day (yyyy-MM-dd). */
+  soldAtUtc?: string | null;
   supplier?: string;
   era: string;
   category: '50s' | '60s' | '70s' | '80s' | '90s' | 'y2k';

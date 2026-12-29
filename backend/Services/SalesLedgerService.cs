@@ -24,6 +24,14 @@ public interface ISalesLedgerService
     Task<bool> SyncSaleAmountAsync(Product product);
 
     /// <summary>
+    /// Moves an already-recorded sale to the product's sold date, for when that date is corrected
+    /// afterwards. Its cost-of-goods row moves too, so income and cost stay in the same month.
+    /// No-op for website orders: those are dated by the customer's payment.
+    /// </summary>
+    /// <returns>True if an existing sale was moved.</returns>
+    Task<bool> SyncSaleDateAsync(Product product);
+
+    /// <summary>
     /// Takes a product's sale back out of the ledger, for when it is moved off Sold (relisted,
     /// returned to stock or written off). The row is soft-deleted, so it can be recovered.
     /// </summary>
@@ -68,7 +76,7 @@ public class SalesLedgerService(
 
             await transactions.AddAsync(new Transaction
             {
-                Date = DateTime.UtcNow,
+                Date = product.SoldAtUtc ?? DateTime.UtcNow,
                 Description = $"Sale: {product.Name}",
                 // What it sold for: the discounted price when one is set, the list price otherwise.
                 Amount = product.SalePrice ?? product.Price,
@@ -122,6 +130,41 @@ public class SalesLedgerService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to sync sale amount for product {ProductId}", product.Id);
+            return false;
+        }
+    }
+
+    public async Task<bool> SyncSaleDateAsync(Product product)
+    {
+        if (product.Status != ProductStatus.Sold || product.SoldAtUtc is not DateTime soldAt)
+        {
+            return false;
+        }
+
+        try
+        {
+            string productRef = product.Id.ToString();
+            Transaction? sale = await transactions.Query()
+                .FirstOrDefaultAsync(t => t.Reference == productRef && t.Category == TransactionCategories.Sales);
+            if (sale is null)
+            {
+                return false;
+            }
+            sale.Date = soldAt;
+            await transactions.UpdateAsync(sale);
+
+            string cogsRef = $"cogs:{product.Id}";
+            Transaction? cost = await transactions.Query().FirstOrDefaultAsync(t => t.Reference == cogsRef);
+            if (cost is not null)
+            {
+                cost.Date = soldAt;
+                await transactions.UpdateAsync(cost);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to sync sale date for product {ProductId}", product.Id);
             return false;
         }
     }

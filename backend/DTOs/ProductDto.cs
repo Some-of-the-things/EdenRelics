@@ -52,7 +52,8 @@ public record ProductAdminDto(
     DateTime? WentLiveAtUtc = null,
     bool ShowReduction = false,
     int DiscountPercent = 0,
-    DateTime? EarlyAccessUntilUtc = null
+    DateTime? EarlyAccessUntilUtc = null,
+    DateTime? SoldAtUtc = null
 );
 
 public record CreateProductDto(
@@ -76,7 +77,8 @@ public record CreateProductDto(
     int? BackdatePriceDays = null,
     string? Material = null,
     bool EarlyAccess = false,
-    DateTime? EarlyAccessUntilUtc = null
+    DateTime? EarlyAccessUntilUtc = null,
+    DateTime? SoldAtUtc = null
 );
 
 /// <summary>
@@ -126,7 +128,8 @@ public record UpdateProductDto(
     ProductStatus? Status,
     string? Material = null,
     bool? EarlyAccess = null,
-    DateTime? EarlyAccessUntilUtc = null
+    DateTime? EarlyAccessUntilUtc = null,
+    DateTime? SoldAtUtc = null
 );
 
 /// <param name="Access">Whether this visitor may see early-access pieces.</param>

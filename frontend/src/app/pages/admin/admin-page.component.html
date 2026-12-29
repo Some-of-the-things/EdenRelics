@@ -361,7 +361,7 @@
             </label>
             <label class="admin__field">
               <span>Status</span>
-              <select [(ngModel)]="form.status" name="status">
+              <select [(ngModel)]="form.status" name="status" (ngModelChange)="onStatusChange($event)">
                 <option value="stock">Stock (admin only)</option>
                 <option value="live">Live (on sale)</option>
                 <option value="sold">Sold</option>
@@ -392,6 +392,12 @@
               />
             </label>
           </div>
+          @if (form.status === 'sold') {
+            <label class="admin__field">
+              <span>Sale Date <small>(the day it sold; also dates the sale in Finance)</small></span>
+              <input type="date" [(ngModel)]="form.soldAtUtc" name="soldAtUtc" [max]="today()" />
+            </label>
+          }
           <div class="admin__field">
             <span>Photos (click to set as primary)</span>
             <div class="admin__gallery">
