@@ -300,6 +300,10 @@ public class ProductsController : ControllerBase
         }
 
         ProductStatus status = dto.Status ?? (dto.InStock ? ProductStatus.Live : ProductStatus.Sold);
+        if (status == ProductStatus.Sold && IsFutureDay(dto.SoldAtUtc))
+        {
+            return BadRequest(new { error = FutureSaleDateMessage });
+        }
 
         Product product = new()
         {
@@ -324,6 +328,7 @@ public class ProductsController : ControllerBase
             VideoUrls = dto.VideoUrls ?? [],
             Status = status,
             WentLiveAtUtc = status == ProductStatus.Live ? DateTime.UtcNow : null,
+            SoldAtUtc = status == ProductStatus.Sold ? ResolveSoldAt(null, dto.SoldAtUtc) ?? DateTime.UtcNow : null,
             SalePrice = dto.SalePrice,
             PriceSetAtUtc = dto.BackdatePriceDays.HasValue
                 ? DateTime.UtcNow.AddDays(-dto.BackdatePriceDays.Value)
@@ -458,13 +463,26 @@ public class ProductsController : ControllerBase
             // but cannot put a product into Stock without sending Status.
             product.Status = dto.InStock.Value ? ProductStatus.Live : ProductStatus.Sold;
         }
-        // Stamp the sold date on the transition into Sold (drives the 60-day
-        // "stay live then redirect" rule), and clear it if the piece is relisted.
-        if (product.Status == ProductStatus.Sold && previousStatus != ProductStatus.Sold)
+        // The sold date drives the 60-day "stay live then redirect" rule and dates the sale in
+        // Finance. It is the day the admin gave, or now if they gave none, and is cleared if the
+        // piece is relisted.
+        DateTime? previousSoldAt = product.SoldAtUtc;
+        if (product.Status == ProductStatus.Sold)
         {
-            product.SoldAtUtc = DateTime.UtcNow;
+            if (IsFutureDay(dto.SoldAtUtc))
+            {
+                return BadRequest(new { error = FutureSaleDateMessage });
+            }
+            if (previousStatus != ProductStatus.Sold)
+            {
+                product.SoldAtUtc = ResolveSoldAt(null, dto.SoldAtUtc) ?? DateTime.UtcNow;
+            }
+            else
+            {
+                product.SoldAtUtc = ResolveSoldAt(product.SoldAtUtc, dto.SoldAtUtc);
+            }
         }
-        else if (product.Status != ProductStatus.Sold)
+        else
         {
             product.SoldAtUtc = null;
         }
@@ -514,12 +532,19 @@ public class ProductsController : ControllerBase
             // Relisted, back to stock or written off: it didn't sell after all, so the income goes.
             await _salesLedger.RemoveSaleAsync(product);
         }
-        else if (product.Price != previousPrice || product.SalePrice != previousSalePrice)
+        else
         {
+            if (product.SoldAtUtc != previousSoldAt)
+            {
+                await _salesLedger.SyncSaleDateAsync(product);
+            }
             // The price changed on a piece whose sale is already in the ledger. Forgetting the
             // sale price until after marking it sold left the ledger holding the list price for
             // good: nothing re-read it, and backfill skips anything that already has a sale row.
-            await _salesLedger.SyncSaleAmountAsync(product);
+            if (product.Price != previousPrice || product.SalePrice != previousSalePrice)
+            {
+                await _salesLedger.SyncSaleAmountAsync(product);
+            }
         }
 
         if (dto.Name is not null || dto.Description is not null)
@@ -1387,6 +1412,26 @@ public class ProductsController : ControllerBase
         return DateTime.SpecifyKind(v, DateTimeKind.Utc);
     }
 
+    private const string FutureSaleDateMessage = "The sale date can't be in the future.";
+
+    /// <summary>True if the day hasn't started yet in the UK, which is at most an hour ahead of UTC.</summary>
+    private static bool IsFutureDay(DateTime? value) =>
+        NormaliseToUtc(value)?.Date > DateTime.UtcNow.AddHours(1).Date;
+
+    /// <summary>
+    /// The form sends a day with no time, and sends it on every save. Keep the recorded time when
+    /// the day hasn't changed, so an unrelated edit doesn't alter when the piece sold.
+    /// </summary>
+    private static DateTime? ResolveSoldAt(DateTime? current, DateTime? requested)
+    {
+        DateTime? day = NormaliseToUtc(requested)?.Date;
+        if (day is null || day == current?.Date)
+        {
+            return current;
+        }
+        return day == DateTime.UtcNow.Date ? DateTime.UtcNow : day;
+    }
+
     private static ProductAdminDto ToAdminDto(Product p)
     {
         (bool showReduction, int discountPercent) = GetReduction(p);
@@ -1394,7 +1439,7 @@ public class ProductsController : ControllerBase
             p.Id, p.Name, p.Slug, p.Sku, p.Description, p.Price, p.SalePrice, p.CostPrice, p.StockPurchaseDate, p.Supplier, p.Era,
             p.Category, p.Size, p.Condition, p.ImageUrl, p.AdditionalImageUrls, p.VideoUrls, p.IsLive, p.Status, p.ViewCount,
             p.CreatedAtUtc, p.Material, p.WentLiveAtUtc, showReduction, discountPercent,
-            p.IsEarlyAccessAt(DateTime.UtcNow) ? p.EarlyAccessUntilUtc : null
+            p.IsEarlyAccessAt(DateTime.UtcNow) ? p.EarlyAccessUntilUtc : null, p.SoldAtUtc
         );
     }
 
